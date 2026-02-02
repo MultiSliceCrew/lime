@@ -1192,6 +1192,10 @@ class ProjectXMLParser extends HXProject
 						{
 							Log.warn("Ignoring unknown architecture: " + name);
 						}
+						else
+						{
+							Log.warn("Ignoring unknown architecture: " + name);
+						}
 					}
 
 					if (element.has.exclude)
@@ -1209,6 +1213,10 @@ class ProjectXMLParser extends HXProject
 						else if (exclude.toLowerCase() == "x86_32")
 						{
 							ArrayTools.addUnique(excludeArchitectures, Architecture.X86);
+						}
+						else
+						{
+							Log.warn("Ignoring unknown architecture: " + exclude);
 						}
 						else
 						{
