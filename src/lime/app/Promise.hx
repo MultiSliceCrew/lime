@@ -78,7 +78,8 @@ class Promise<T>
 	}
 
 	/**
-		Resolves this `Promise` with a completion state
+		Resolves this `Promise` with a completion state. Only the first call to
+		`complete()` or `error()` settles it, and later calls are ignored.
 		@param	data	The completion value
 		@return	The current `Promise`
 	**/
@@ -90,7 +91,7 @@ class Promise<T>
 			return this;
 		}
 
-		if (!future.isError)
+		if (!future.isComplete && !future.isError)
 		{
 			future.isComplete = true;
 			future.value = data;
@@ -170,7 +171,8 @@ class Promise<T>
 	}
 
 	/**
-		Resolves this `Promise` with an error state
+		Resolves this `Promise` with an error state. Only the first call to
+		`complete()` or `error()` settles it, and later calls are ignored.
 		@param	msg	The error value
 		@return	The current `Promise`
 	**/
@@ -182,7 +184,7 @@ class Promise<T>
 			return this;
 		}
 
-		if (!future.isComplete)
+		if (!future.isComplete && !future.isError)
 		{
 			future.isError = true;
 			future.error = msg;
