@@ -839,8 +839,10 @@ class Image
 		#if (js && html5 && !display)
 		return HTML5HTTPRequest.loadImage(path);
 		#else
-		var request = new HTTPRequest<Image>();
-		return request.load(path).then(function(image)
+		// The bytes are decoded by loadFromBytes, on a worker: a request for an
+		// Image would decode them as it completes, on the main thread
+		var request = new HTTPRequest<Bytes>();
+		return request.load(path).then(loadFromBytes).then(function(image)
 		{
 			if (image != null)
 			{
