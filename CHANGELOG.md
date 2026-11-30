@@ -24,6 +24,8 @@ MultiSliceCrew fork
 - `Lifecycle.backButtonMinimizes = false` (or `lime_no_back_minimize`) stops the Android back button from sending the app to the background, so games can use it freely.
 - `lime_run_in_background` keeps the Android main loop running while paused (`SDL_ANDROID_BLOCK_ON_PAUSE`), so updates, networking and timers keep going. Rendering still stops.
 - Android low memory and terminate events are queued to the game thread instead of being dropped.
+- Android builds run Gradle with `--build-cache` and `--parallel`, and the Gradle template turns on the build cache, the parallel GC and incremental Kotlin. Use `lime_gradle_no_cache` or `LIME_GRADLE_NO_CACHE` to go back. `ANDROID_GRADLE_ARGS` adds extra Gradle arguments, and CI runs use a plain console.
+- iOS builds run `xcodebuild` with `-parallelizeTargets` and without the index store. On CI, or with `-fast`, they also skip the dSYM and build only the active architecture; define `lime_ios_dsym` to keep the dSYM. `LIME_XCODE_JOBS` sets the job count and `IOS_XCODEBUILD_ARGS` adds extra arguments. `lime_xcode_no_speedup` turns all of this off.
 
 8.3.1 (02/16/2026)
 ------------------

@@ -43,12 +43,54 @@ class IOSHelper
 			}
 		}
 
+		commands = commands.concat(getSpeedArgs(project));
+
 		if (additionalArguments != null)
 		{
 			commands = commands.concat(additionalArguments);
 		}
 
 		System.runCommand(workingDirectory, "xcodebuild", commands);
+	}
+
+	public static function getSpeedArgs(project:HXProject):Array<String>
+	{
+		var args:Array<String> = [];
+
+		if (project.haxedefs.exists("lime_xcode_no_speedup") || project.environment.exists("LIME_XCODE_NO_SPEEDUP"))
+		{
+			return args;
+		}
+
+		args.push("-parallelizeTargets");
+		args.push("COMPILER_INDEX_STORE_ENABLE=NO");
+
+		var jobs = project.environment.exists("LIME_XCODE_JOBS") ? project.environment.get("LIME_XCODE_JOBS") : Sys.getEnv("LIME_XCODE_JOBS");
+		if (jobs != null && Std.parseInt(jobs) != null)
+		{
+			args.push("-jobs");
+			args.push(jobs);
+		}
+
+		var ci = Sys.getEnv("CI");
+		var onCI = ci != null && ci != "" && ci != "0" && ci.toLowerCase() != "false";
+
+		if ((onCI || project.targetFlags.exists("fast")) && !project.haxedefs.exists("lime_ios_dsym"))
+		{
+			args.push("DEBUG_INFORMATION_FORMAT=dwarf");
+			args.push("ONLY_ACTIVE_ARCH=YES");
+		}
+
+		var extraArgs = project.environment.exists("IOS_XCODEBUILD_ARGS") ? project.environment.get("IOS_XCODEBUILD_ARGS") : Sys.getEnv("IOS_XCODEBUILD_ARGS");
+		if (extraArgs != null)
+		{
+			for (arg in extraArgs.split(" "))
+			{
+				if (StringTools.trim(arg) != "") args.push(StringTools.trim(arg));
+			}
+		}
+
+		return args;
 	}
 
 	public static function deploy(project:HXProject, workingDirectory:String):Void

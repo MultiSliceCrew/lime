@@ -46,6 +46,26 @@ class AndroidHelper
 
 		args.push("--no-problems-report");
 
+		if (!project.haxedefs.exists("lime_gradle_no_cache") && !project.environment.exists("LIME_GRADLE_NO_CACHE"))
+		{
+			args.push("--build-cache");
+			args.push("--parallel");
+		}
+
+		if (isCI())
+		{
+			args.push("--console=plain");
+		}
+
+		var extraArgs = project.environment.exists("ANDROID_GRADLE_ARGS") ? project.environment.get("ANDROID_GRADLE_ARGS") : Sys.getEnv("ANDROID_GRADLE_ARGS");
+		if (extraArgs != null)
+		{
+			for (arg in extraArgs.split(" "))
+			{
+				if (StringTools.trim(arg) != "") args.push(StringTools.trim(arg));
+			}
+		}
+
 		if (Log.verbose)
 		{
 			args.push("--info");
@@ -60,6 +80,12 @@ class AndroidHelper
 		{
 			System.runCommand(projectDirectory, "gradlew", args);
 		}
+	}
+
+	public static function isCI():Bool
+	{
+		var ci = Sys.getEnv("CI");
+		return ci != null && ci != "" && ci != "0" && ci.toLowerCase() != "false";
 	}
 
 	private static function connect(deviceID:String):Void
