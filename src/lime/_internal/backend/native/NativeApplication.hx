@@ -15,6 +15,7 @@ import lime.system.Clipboard;
 import lime.system.Display;
 import lime.system.DisplayMode;
 import lime.system.JNI;
+import lime.system.Lifecycle;
 import lime.system.Orientation;
 import lime.system.Theme;
 import lime.system.Sensor;
@@ -86,6 +87,7 @@ class NativeApplication
 		toggleFullscreen = true;
 
 		#if (!macro && lime_cffi)
+		Lifecycle.__applyHints();
 		handle = NativeCFFI.lime_application_create();
 		#end
 
@@ -203,6 +205,18 @@ class NativeApplication
 				#if (!macro && HXCPP_TRACY)
 				cpp.vm.tracy.TracyProfiler.frameMark();
 				#end
+
+			case LOW_MEMORY:
+				Lifecycle.__lowMemory();
+
+			case BACKGROUND:
+				Lifecycle.__background();
+
+			case FOREGROUND:
+				Lifecycle.__foreground();
+
+			case TERMINATE:
+				Lifecycle.__terminate();
 
 			default:
 		}
@@ -361,7 +375,7 @@ class NativeApplication
 				}
 			}
 			#elseif android
-			if (keyCode == APP_CONTROL_BACK && modifier == KeyModifier.NONE && type == KEY_UP && !window.onKeyUp.canceled)
+			if (Lifecycle.backButtonMinimizes && keyCode == APP_CONTROL_BACK && modifier == KeyModifier.NONE && type == KEY_UP && !window.onKeyUp.canceled)
 			{
 				var mainActivity = JNI.createStaticField("org/haxe/extension/Extension", "mainActivity", "Landroid/app/Activity;");
 				var moveTaskToBack = JNI.createMemberMethod("android/app/Activity", "moveTaskToBack", "(Z)Z");
@@ -667,7 +681,9 @@ class NativeApplication
 			switch (windowEventInfo.type)
 			{
 				case WINDOW_ACTIVATE:
-					advanceTimer();
+					if (!Lifecycle.keepTimersInBackground) advanceTimer();
+					else
+						pauseTimer = -1;
 					AudioManager.onActivate();
 					window.onActivate.dispatch();
 
@@ -677,7 +693,7 @@ class NativeApplication
 				case WINDOW_DEACTIVATE:
 					window.onDeactivate.dispatch();
 					AudioManager.onDeactivate();
-					pauseTimer = System.getTimer();
+					if (!Lifecycle.keepTimersInBackground) pauseTimer = System.getTimer();
 
 				case WINDOW_ENTER:
 					window.onEnter.dispatch();
@@ -822,6 +838,10 @@ private enum abstract ApplicationEventType(Int)
 	var THEME_CHANGE = 0;
 	var UPDATE = 1;
 	var EXIT = 2;
+	var LOW_MEMORY = 3;
+	var BACKGROUND = 4;
+	var FOREGROUND = 5;
+	var TERMINATE = 6;
 }
 
 @:keep private class ClipboardEventInfo

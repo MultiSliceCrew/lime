@@ -9,7 +9,11 @@ namespace lime
 	{
 		THEME_CHANGE,
 		UPDATE,
-		EXIT
+		EXIT,
+		LOW_MEMORY,
+		BACKGROUND,
+		FOREGROUND,
+		TERMINATE
 	};
 
 	struct ApplicationEvent

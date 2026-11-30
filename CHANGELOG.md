@@ -18,6 +18,12 @@ MultiSliceCrew fork
 - Merged the latest FunkinCrew/lime changes: `AudioSource` filters (low pass, high pass, band pass and more), unforced sample rate on streamed audio, `File` read and write fixes, and the removal of the `FileWatcher` API.
 - Added `Window.onSafeAreaChange`, dispatched with the new `Window.safeArea` when a resize, rotation, display scale change, restore or show moves it.
 - Removed 48 old files that the Hardware and Battery change had brought back after upstream deleted them (OpenAL, Flash, AIR, Tizen, tvOS and WebAssembly leftovers and duplicated sources), which broke builds that include the whole `lime` package.
+- Added `lime.system.Lifecycle` so mobile games are told before the system stops or kills them: `onBackground` (sent before the app goes to the background, the right time to save), `onForeground` (with the seconds spent away), `onLowMemory` (runs a full GC by default) and `onTerminate`. On iOS, termination now also dispatches `Application.onExit`, which never happened before.
+- `Lifecycle.keepAudioInBackground` (or `lime_keep_audio_in_background`) stops Lime from shutting the audio engine down in the background.
+- `Lifecycle.keepTimersInBackground` (or `lime_keep_timers_in_background`) keeps `haxe.Timer` delays real instead of pushing them back by the time spent away.
+- `Lifecycle.backButtonMinimizes = false` (or `lime_no_back_minimize`) stops the Android back button from sending the app to the background, so games can use it freely.
+- `lime_run_in_background` keeps the Android main loop running while paused (`SDL_ANDROID_BLOCK_ON_PAUSE`), so updates, networking and timers keep going. Rendering still stops.
+- Android low memory and terminate events are queued to the game thread instead of being dropped.
 
 8.3.1 (02/16/2026)
 ------------------

@@ -339,6 +339,22 @@ namespace lime
 
 				break;
 
+			case SDL_EVENT_LOW_MEMORY:
+			{
+				ApplicationEvent applicationEvent;
+				applicationEvent.type = LOW_MEMORY;
+				ApplicationEvent::Dispatch(&applicationEvent);
+				break;
+			}
+
+			case SDL_EVENT_TERMINATING:
+			{
+				ApplicationEvent applicationEvent;
+				applicationEvent.type = TERMINATE;
+				ApplicationEvent::Dispatch(&applicationEvent);
+				break;
+			}
+
 			case SDL_EVENT_QUIT:
 
 				active = false;
@@ -889,16 +905,36 @@ namespace lime
 		switch (event->type)
 		{
 			case SDL_EVENT_TERMINATING:
-
+			{
+#ifdef ANDROID
+				return true;
+#else
+				ApplicationEvent applicationEvent;
+				applicationEvent.type = TERMINATE;
+				ApplicationEvent::Dispatch(&applicationEvent);
 				return false;
+#endif
+			}
 
 			case SDL_EVENT_LOW_MEMORY:
-
+			{
+#ifdef ANDROID
+				return true;
+#else
+				ApplicationEvent applicationEvent;
+				applicationEvent.type = LOW_MEMORY;
+				ApplicationEvent::Dispatch(&applicationEvent);
 				return false;
+#endif
+			}
 
 			case SDL_EVENT_WILL_ENTER_BACKGROUND:
-
+			{
+				ApplicationEvent applicationEvent;
+				applicationEvent.type = BACKGROUND;
+				ApplicationEvent::Dispatch(&applicationEvent);
 				return false;
+			}
 
 			case SDL_EVENT_DID_ENTER_BACKGROUND:
 			{
@@ -919,6 +955,10 @@ namespace lime
 				windowEvent.type = WINDOW_ACTIVATE;
 				WindowEvent::Dispatch(&windowEvent);
 				background = false;
+
+				ApplicationEvent applicationEvent;
+				applicationEvent.type = FOREGROUND;
+				ApplicationEvent::Dispatch(&applicationEvent);
 				return false;
 			}
 

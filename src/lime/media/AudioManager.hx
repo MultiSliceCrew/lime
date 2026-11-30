@@ -186,6 +186,8 @@ class AudioManager
 	@:noCompletion
 	private static function onDeactivate():Void
 	{
+		if (lime.system.Lifecycle.keepAudioInBackground) return;
+
 		resumeOnFocus = resumeOnFocus || AudioManager.active;
 
 		AudioManager.suspend();
