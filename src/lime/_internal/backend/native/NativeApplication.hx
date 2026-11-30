@@ -715,6 +715,7 @@ class NativeApplication
 					window.__width = windowEventInfo.width;
 					window.__height = windowEventInfo.height;
 					window.onResize.dispatch(windowEventInfo.width, windowEventInfo.height);
+					window.__checkSafeArea();
 
 				case WINDOW_SCALE_CHANGED:
 					#if (lime_cffi && !macro)
@@ -733,6 +734,7 @@ class NativeApplication
 						#end
 
 						window.onDisplayScaleChange.dispatch(newScale, oldScale);
+						window.__checkSafeArea();
 					}
 					#end
 
@@ -740,9 +742,11 @@ class NativeApplication
 					window.__fullscreen = false;
 					window.__minimized = false;
 					window.onRestore.dispatch();
+					window.__checkSafeArea();
 
 				case WINDOW_SHOW:
 					window.onShow.dispatch();
+					window.__checkSafeArea();
 
 				case WINDOW_HIDE:
 					window.onHide.dispatch();

@@ -136,6 +136,7 @@ class Window
 	public var onDisplayScaleChange(default, null) = new Event<Float->Float->Void>();
 
 	public var onRestore(default, null) = new Event<Void->Void>();
+	public var onSafeAreaChange(default, null) = new Event<Rectangle->Void>();
 	public var onShow(default, null) = new Event<Void->Void>();
 	public var onTextEdit(default, null) = new Event<String->Int->Int->Void>();
 	public var onTextInput(default, null) = new Event<String->Void>();
@@ -334,6 +335,20 @@ class Window
 	@:noCompletion private function get_safeArea():Rectangle
 	{
 		return __backend.getSafeArea();
+	}
+
+	@:noCompletion private var __lastSafeArea:Rectangle;
+
+	@:noCompletion private function __checkSafeArea():Void
+	{
+		var area = __backend.getSafeArea();
+		if (area == null) return;
+
+		var last = __lastSafeArea;
+		if (last != null && last.x == area.x && last.y == area.y && last.width == area.width && last.height == area.height) return;
+
+		__lastSafeArea = area.clone();
+		if (last != null) onSafeAreaChange.dispatch(area);
 	}
 
 	@:noCompletion private function get_displayMode():DisplayMode

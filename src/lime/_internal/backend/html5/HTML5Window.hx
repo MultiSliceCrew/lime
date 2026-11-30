@@ -1402,6 +1402,7 @@ class HTML5Window
 						}
 
 						parent.onResize.dispatch(Std.int(elementWidth), Std.int(elementHeight));
+						parent.__checkSafeArea();
 					}
 				}
 				else
