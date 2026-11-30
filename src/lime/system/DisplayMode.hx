@@ -5,7 +5,8 @@ import lime.graphics.PixelFormat;
 class DisplayMode
 {
 	/**
-	 * vertical resolution
+	 * vertical resolution, in pixels, which with high DPI is `Window.scale` times the
+	 * height in points that `Display.bounds` and window sizes are in
 	**/
 	public var height(default, null):Int;
 
@@ -20,7 +21,8 @@ class DisplayMode
 	public var refreshRate(default, null):Int;
 
 	/**
-	 * horizontal resolution
+	 * horizontal resolution, in pixels, which with high DPI is `Window.scale` times the
+	 * width in points that `Display.bounds` and window sizes are in
 	**/
 	public var width(default, null):Int;
 
