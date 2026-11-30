@@ -17,6 +17,7 @@ MultiSliceCrew fork
 - The Linux rebuild looks up `wayland-scanner` in `PATH`, `/usr/bin` and `/usr/local/bin`, accepts `WAYLAND_SCANNER` to point at it, and stops with the package to install when it is missing.
 - Merged the latest FunkinCrew/lime changes: `AudioSource` filters (low pass, high pass, band pass and more), unforced sample rate on streamed audio, `File` read and write fixes, and the removal of the `FileWatcher` API.
 - Added `Window.onSafeAreaChange`, dispatched with the new `Window.safeArea` when a resize, rotation, display scale change, restore or show moves it.
+- Removed 48 old files that the Hardware and Battery change had brought back after upstream deleted them (OpenAL, Flash, AIR, Tizen, tvOS and WebAssembly leftovers and duplicated sources), which broke builds that include the whole `lime` package.
 
 8.3.1 (02/16/2026)
 ------------------
