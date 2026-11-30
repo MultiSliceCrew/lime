@@ -85,7 +85,8 @@ class Promise<T>
 	**/
 	public function complete(data:T):Promise<T>
 	{
-		if (!ThreadPool.isMainThread())
+		// In an HTML5 worker the promise is the worker's own, which the page can't reach, so it is settled there (#2531)
+		if (#if html5 false #else !ThreadPool.isMainThread() #end)
 		{
 			haxe.MainLoop.runInMainThread(complete.bind(data));
 			return this;
@@ -178,7 +179,8 @@ class Promise<T>
 	**/
 	public function error(msg:Dynamic):Promise<T>
 	{
-		if (!ThreadPool.isMainThread())
+		// In an HTML5 worker the promise is the worker's own, which the page can't reach, so it is settled there (#2531)
+		if (#if html5 false #else !ThreadPool.isMainThread() #end)
 		{
 			haxe.MainLoop.runInMainThread(error.bind(msg));
 			return this;
@@ -217,7 +219,8 @@ class Promise<T>
 	**/
 	public function progress(progress:Int, total:Int):Promise<T>
 	{
-		if (!ThreadPool.isMainThread())
+		// In an HTML5 worker the promise is the worker's own, which the page can't reach, so it is settled there (#2531)
+		if (#if html5 false #else !ThreadPool.isMainThread() #end)
 		{
 			haxe.MainLoop.runInMainThread(this.progress.bind(progress, total));
 			return this;
