@@ -1316,6 +1316,28 @@ class HTML5Window
 		return textInputEnabled = value;
 	}
 
+	public function setTextInputOptions(type:Int, capitalization:Int, autocorrect:Bool, multiline:Bool):Void
+	{
+		if (textInput == null) return;
+		textInput.type = switch (type)
+		{
+			case 2: "email";
+			case 4: "password";
+			case 6: "number";
+			case 7: "password";
+			default: "text";
+		};
+		textInput.setAttribute("inputmode", type >= 6 ? "numeric" : (type == 2 ? "email" : "text"));
+		textInput.setAttribute("autocapitalize", switch (capitalization)
+		{
+			case 1: "sentences";
+			case 2: "words";
+			case 3: "characters";
+			default: "off";
+		});
+		textInput.setAttribute("autocorrect", autocorrect ? "on" : "off");
+	}
+
 	public function setTextInputRect(value:Rectangle):Rectangle
 	{
 		return textInputRect = value;

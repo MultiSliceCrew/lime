@@ -57,6 +57,7 @@ namespace lime
 		static void SetHint(const char *key, const char *value);
 
 		static bool GetAllowScreenTimeout();
+		static int GetDeviceForm();
 		static bool SetAllowScreenTimeout(bool allow);
 
 #ifdef HX_WINDOWS

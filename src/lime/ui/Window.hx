@@ -536,6 +536,56 @@ class Window
 		return __backend.setTextInputRect(value);
 	}
 
+	public var textInputType(default, set):TextInputType = TextInputType.TEXT;
+
+	public var textInputCapitalization(default, set):TextInputCapitalization = TextInputCapitalization.NONE;
+
+	public var textInputAutocorrect(default, set):Bool = true;
+
+	public var textInputMultiline(default, set):Bool = false;
+
+	public function setTextInputOptions(type:TextInputType, capitalization:TextInputCapitalization = TextInputCapitalization.NONE, autocorrect:Bool = true, multiline:Bool = false):Void
+	{
+		@:bypassAccessor textInputType = type;
+		@:bypassAccessor textInputCapitalization = capitalization;
+		@:bypassAccessor textInputAutocorrect = autocorrect;
+		@:bypassAccessor textInputMultiline = multiline;
+		__applyTextInputOptions();
+	}
+
+	@:noCompletion private function set_textInputType(value:TextInputType):TextInputType
+	{
+		textInputType = value;
+		__applyTextInputOptions();
+		return value;
+	}
+
+	@:noCompletion private function set_textInputCapitalization(value:TextInputCapitalization):TextInputCapitalization
+	{
+		textInputCapitalization = value;
+		__applyTextInputOptions();
+		return value;
+	}
+
+	@:noCompletion private function set_textInputAutocorrect(value:Bool):Bool
+	{
+		textInputAutocorrect = value;
+		__applyTextInputOptions();
+		return value;
+	}
+
+	@:noCompletion private function set_textInputMultiline(value:Bool):Bool
+	{
+		textInputMultiline = value;
+		__applyTextInputOptions();
+		return value;
+	}
+
+	@:noCompletion private function __applyTextInputOptions():Void
+	{
+		if (__backend != null) __backend.setTextInputOptions(textInputType, textInputCapitalization, textInputAutocorrect, textInputMultiline);
+	}
+
 	@:noCompletion private inline function get_title():String
 	{
 		return __title;

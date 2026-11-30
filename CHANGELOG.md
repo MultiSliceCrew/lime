@@ -26,6 +26,8 @@ MultiSliceCrew fork
 - Android low memory and terminate events are queued to the game thread instead of being dropped.
 - Android builds run Gradle with `--build-cache` and `--parallel`, and the Gradle template turns on the build cache, the parallel GC and incremental Kotlin. Use `lime_gradle_no_cache` or `LIME_GRADLE_NO_CACHE` to go back. `ANDROID_GRADLE_ARGS` adds extra Gradle arguments, and CI runs use a plain console.
 - iOS builds run `xcodebuild` with `-parallelizeTargets` and without the index store. On CI, or with `-fast`, they also skip the dSYM and build only the active architecture; define `lime_ios_dsym` to keep the dSYM. `LIME_XCODE_JOBS` sets the job count and `IOS_XCODEBUILD_ARGS` adds extra arguments. `lime_xcode_no_speedup` turns all of this off.
+- Added `System.isTablet` and `System.isTV`, backed by `SDL_IsTablet` and `SDL_IsTV`.
+- Added `Window.textInputType` (`TextInputType`: text, name, email, username, password, number and number password), `Window.textInputCapitalization` (`TextInputCapitalization`), `Window.textInputAutocorrect`, `Window.textInputMultiline` and `Window.setTextInputOptions`. On mobile they pick the on-screen keyboard (for example the number pad), through `SDL_StartTextInputWithProperties`. HTML5 sets the matching input attributes.
 
 8.3.1 (02/16/2026)
 ------------------

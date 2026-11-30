@@ -160,6 +160,21 @@ namespace lime
 #endif
 	}
 
+	int System::GetDeviceForm()
+	{
+		if (SDL_IsTV())
+		{
+			return 2;
+		}
+
+		if (SDL_IsTablet())
+		{
+			return 1;
+		}
+
+		return 0;
+	}
+
 	bool System::GetAllowScreenTimeout()
 	{
 		return SDL_ScreenSaverEnabled();

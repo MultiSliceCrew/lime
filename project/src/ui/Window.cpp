@@ -637,11 +637,64 @@ namespace lime
 	{
 		if (enabled)
 		{
-			SDL_StartTextInput(sdlWindow);
+			if (hasTextInputOptions)
+			{
+				SDL_TextInputType type = SDL_TEXTINPUT_TYPE_TEXT;
+
+				switch (textInputType)
+				{
+					case 1: type = SDL_TEXTINPUT_TYPE_TEXT_NAME; break;
+					case 2: type = SDL_TEXTINPUT_TYPE_TEXT_EMAIL; break;
+					case 3: type = SDL_TEXTINPUT_TYPE_TEXT_USERNAME; break;
+					case 4: type = SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN; break;
+					case 5: type = SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_VISIBLE; break;
+					case 6: type = SDL_TEXTINPUT_TYPE_NUMBER; break;
+					case 7: type = SDL_TEXTINPUT_TYPE_NUMBER_PASSWORD_HIDDEN; break;
+					case 8: type = SDL_TEXTINPUT_TYPE_NUMBER_PASSWORD_VISIBLE; break;
+					default: break;
+				}
+
+				SDL_Capitalization capitalization = SDL_CAPITALIZE_NONE;
+
+				switch (textInputCapitalization)
+				{
+					case 1: capitalization = SDL_CAPITALIZE_SENTENCES; break;
+					case 2: capitalization = SDL_CAPITALIZE_WORDS; break;
+					case 3: capitalization = SDL_CAPITALIZE_LETTERS; break;
+					default: break;
+				}
+
+				SDL_PropertiesID props = SDL_CreateProperties();
+				SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_TYPE_NUMBER, type);
+				SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_CAPITALIZATION_NUMBER, capitalization);
+				SDL_SetBooleanProperty(props, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, textInputAutocorrect);
+				SDL_SetBooleanProperty(props, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN, textInputMultiline);
+				SDL_StartTextInputWithProperties(sdlWindow, props);
+				SDL_DestroyProperties(props);
+			}
+			else
+			{
+				SDL_StartTextInput(sdlWindow);
+			}
 		}
 		else
 		{
 			SDL_StopTextInput(sdlWindow);
+		}
+	}
+
+	void Window::SetTextInputOptions(int type, int capitalization, bool autocorrect, bool multiline)
+	{
+		hasTextInputOptions = true;
+		textInputType = type;
+		textInputCapitalization = capitalization;
+		textInputAutocorrect = autocorrect;
+		textInputMultiline = multiline;
+
+		if (SDL_TextInputActive(sdlWindow))
+		{
+			SDL_StopTextInput(sdlWindow);
+			SetTextInputEnabled(true);
 		}
 	}
 

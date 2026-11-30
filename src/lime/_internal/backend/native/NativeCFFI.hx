@@ -105,6 +105,7 @@ class NativeCFFI
 	private static final lime_system_get_device_model = Prime.load("lime", "lime_system_get_device_model", "o");
 	private static final lime_system_get_thermal_state = Prime.load("lime", "lime_system_get_thermal_state", "i");
 	private static final lime_system_get_low_power_mode = Prime.load("lime", "lime_system_get_low_power_mode", "b");
+	private static final lime_system_get_device_form = Prime.load("lime", "lime_system_get_device_form", "i");
 	private static final lime_system_get_device_vendor = Prime.load("lime", "lime_system_get_device_vendor", "o");
 	private static final lime_system_get_directory = Prime.load("lime", "lime_system_get_directory", "isso");
 	private static final lime_system_get_display = Prime.load("lime", "lime_system_get_display", "io");
@@ -174,6 +175,7 @@ class NativeCFFI
 	private static final lime_window_set_opacity = Prime.load("lime", "lime_window_set_opacity", "odv");
 	private static final lime_window_set_resizable = Prime.load("lime", "lime_window_set_resizable", "obb");
 	private static final lime_window_set_text_input_enabled = Prime.load("lime", "lime_window_set_text_input_enabled", "obv");
+	private static final lime_window_set_text_input_options = Prime.load("lime", "lime_window_set_text_input_options", "oiibbv");
 	private static final lime_window_set_text_input_rect = Prime.load("lime", "lime_window_set_text_input_rect", "oov");
 	private static final lime_window_set_title = Prime.load("lime", "lime_window_set_title", "oso");
 	private static final lime_window_set_visible = Prime.load("lime", "lime_window_set_visible", "obb");
@@ -284,6 +286,7 @@ class NativeCFFI
 	private static final lime_system_get_device_model = CFFI.load("lime", "lime_system_get_device_model", 0);
 	private static final lime_system_get_thermal_state = CFFI.load("lime", "lime_system_get_thermal_state", 0);
 	private static final lime_system_get_low_power_mode = CFFI.load("lime", "lime_system_get_low_power_mode", 0);
+	private static final lime_system_get_device_form = CFFI.load("lime", "lime_system_get_device_form", 0);
 	private static final lime_system_get_device_vendor = CFFI.load("lime", "lime_system_get_device_vendor", 0);
 	private static final lime_system_get_directory = CFFI.load("lime", "lime_system_get_directory", 3);
 	private static final lime_system_get_display = CFFI.load("lime", "lime_system_get_display", 1);
@@ -353,6 +356,7 @@ class NativeCFFI
 	private static final lime_window_set_opacity = CFFI.load("lime", "lime_window_set_opacity", 2);
 	private static final lime_window_set_resizable = CFFI.load("lime", "lime_window_set_resizable", 2);
 	private static final lime_window_set_text_input_enabled = CFFI.load("lime", "lime_window_set_text_input_enabled", 2);
+	private static final lime_window_set_text_input_options = CFFI.load("lime", "lime_window_set_text_input_options", 5);
 	private static final lime_window_set_text_input_rect = CFFI.load("lime", "lime_window_set_text_input_rect", 2);
 	private static final lime_window_set_title = CFFI.load("lime", "lime_window_set_title", 2);
 	private static final lime_window_set_visible = CFFI.load("lime", "lime_window_set_visible", 2);

@@ -86,6 +86,7 @@ namespace lime
 		void SetOpacity(float opacity);
 		bool SetResizable(bool resizable);
 		void SetTextInputEnabled(bool enabled);
+		void SetTextInputOptions(int type, int capitalization, bool autocorrect, bool multiline);
 		void SetTextInputRect(Rectangle *rect);
 		const char *SetTitle(const char *title);
 		bool SetVisible(bool visible);
@@ -98,6 +99,11 @@ namespace lime
 
 	  private:
 		SDL_GLContext context;
+		bool hasTextInputOptions = false;
+		int textInputType = 0;
+		int textInputCapitalization = 0;
+		bool textInputAutocorrect = true;
+		bool textInputMultiline = false;
 	};
 
 } // namespace lime

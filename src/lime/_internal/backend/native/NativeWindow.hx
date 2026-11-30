@@ -567,6 +567,16 @@ class NativeWindow
 		return value;
 	}
 
+	public function setTextInputOptions(type:Int, capitalization:Int, autocorrect:Bool, multiline:Bool):Void
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_text_input_options(handle, type, capitalization, autocorrect, multiline);
+			#end
+		}
+	}
+
 	public function setTextInputRect(value:Rectangle):Rectangle
 	{
 		if (handle != null)

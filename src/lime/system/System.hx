@@ -45,6 +45,16 @@ class System
 	public static var allowScreenTimeout(get, set):Bool;
 
 	/**
+		Whether the device is a tablet.
+	**/
+	public static var isTablet(get, never):Bool;
+
+	/**
+		Whether the device is a TV.
+	**/
+	public static var isTV(get, never):Bool;
+
+	/**
 		The path to the directory where the application is installed, along with
 		its supporting files. In many cases, this directory is read-only, and
 		attempts to write to files, create new files, or delete files in this
@@ -573,6 +583,24 @@ class System
 	}
 
 	// Get & Set Methods
+	private static function get_isTablet():Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_system_get_device_form() == 1;
+		#else
+		return false;
+		#end
+	}
+
+	private static function get_isTV():Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_system_get_device_form() == 2;
+		#else
+		return false;
+		#end
+	}
+
 	private static function get_allowScreenTimeout():Bool
 	{
 		#if (lime_cffi && !macro)
