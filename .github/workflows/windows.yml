@@ -19,9 +19,9 @@ jobs:
 
       - name: Install Haxe dependencies
         run: |
-          haxelib git hxcpp https://github.com/FunkinCrew/hxcpp --quiet
+          haxelib git hxcpp https://github.com/MultiSliceCrew/hxcpp funkin --quiet
           haxelib install format --quiet
-          haxelib install hxp --quiet
+          haxelib git hxp https://github.com/MultiSliceCrew/hxp --quiet
 
       - name: Configure Lime
         run: |

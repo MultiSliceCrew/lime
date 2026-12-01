@@ -1,5 +1,17 @@
 name: Build and Push
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'project/**'
+      - '.gitmodules'
+      - 'tools/**'
+      - '.github/workflows/**'
+
+concurrency:
+  group: build-and-push-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   android:
@@ -122,7 +134,20 @@ jobs:
           name: Miscellaneous
           path: ./
 
+      - name: Stamp the source of the binaries
+        run: |
+          git fetch --depth 1 origin ${{ github.sha }}
+          built=$(git rev-parse ${{ github.sha }}:project)
+          current=$(git rev-parse HEAD:project)
+          if [ "$built" != "$current" ]; then
+            echo "The native code changed again since this build, leaving the binaries to the next run."
+            git checkout -- . && git clean -fdq ndll templates/bin/alias
+            echo "SKIP_PUSH=1" >> "$GITHUB_ENV"
+          fi
+          echo "$built" > ndll/.project-tree
+
       - name: Push to GitHub
+        if: env.SKIP_PUSH != '1'
         run: |
           USERACTOR=${{ github.actor }}
           USER_INFO=$(curl -s "https://api.github.com/users/$USERACTOR")
@@ -132,10 +157,11 @@ jobs:
           git config --local user.email "actions@github.com"
           git config --local user.name "GitHub Actions"
           git add -f ndll
+          git add -f ndll/.project-tree
           git add -f tools/tools.n
           git add -f run.n
           git add -f templates/bin/alias
-          git commit --author="${USERNAME} <${USERID}+$(echo "$USERACTOR" | sed 's/ /-/g')@users.noreply.github.com>" -m "Built and Pushed New NDLL's." || {
+          git commit --author="${USERNAME} <${USERID}+$(echo "$USERACTOR" | sed 's/ /-/g')@users.noreply.github.com>" -m "Built and Pushed New NDLL's. [skip ci]" || {
               echo "Didn't commit anything, skipping git push."
               exit 0
           }
