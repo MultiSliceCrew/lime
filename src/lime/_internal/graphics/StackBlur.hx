@@ -57,6 +57,14 @@ class StackBlur
 		if (iterations > 3)
 			iterations = 3;
 
+		#if (lime_cffi && cpp && !macro)
+		if (image.data != null
+			&& width * height * 4 <= image.data.length
+			&& @:privateAccess lime._internal.backend.native.NativeCFFI.lime_image_data_util_stack_blur((lime.utils.DataPointer.fromArrayBufferView(image.data) : Float),
+				width, height, radiusX, radiusY, iterations))
+			return;
+		#end
+
 		var px = image.data;
 		var x:Int, y:Int, i:Int, p:Int, yp:Int, yi:Int, yw:Int;
 		var r:Int, g:Int, b:Int, a:Int, pr:Int, pg:Int, pb:Int, pa:Int;

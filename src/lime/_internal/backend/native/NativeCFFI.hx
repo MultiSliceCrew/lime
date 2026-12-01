@@ -106,6 +106,13 @@ class NativeCFFI
 	private static final lime_system_get_thermal_state = Prime.load("lime", "lime_system_get_thermal_state", "i");
 	private static final lime_system_get_low_power_mode = Prime.load("lime", "lime_system_get_low_power_mode", "b");
 	private static final lime_system_get_device_form = Prime.load("lime", "lime_system_get_device_form", "i");
+	private static final lime_image_data_util_multiply_alpha = Prime.load("lime", "lime_image_data_util_multiply_alpha", "diiv");
+	private static final lime_image_data_util_unmultiply_alpha = Prime.load("lime", "lime_image_data_util_unmultiply_alpha", "diiv");
+	private static final lime_image_data_util_fill_rect = Prime.load("lime", "lime_image_data_util_fill_rect", "diiiiiibv");
+	private static final lime_image_data_util_set_format = Prime.load("lime", "lime_image_data_util_set_format", "diiiv");
+	private static final lime_image_data_util_color_transform = Prime.load("lime", "lime_image_data_util_color_transform", "diiiiibdv");
+	private static final lime_image_data_util_copy = Prime.load("lime", "lime_image_data_util_copy", "dddbv");
+	private static final lime_image_data_util_stack_blur = Prime.load("lime", "lime_image_data_util_stack_blur", "diiiiib");
 	private static final lime_system_get_device_vendor = Prime.load("lime", "lime_system_get_device_vendor", "o");
 	private static final lime_system_get_directory = Prime.load("lime", "lime_system_get_directory", "isso");
 	private static final lime_system_get_display = Prime.load("lime", "lime_system_get_display", "io");

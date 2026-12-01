@@ -30,6 +30,7 @@
 #include <graphics/format/SVG.h>
 #include <graphics/format/WEBP.h>
 #include <graphics/ImageBuffer.h>
+#include <graphics/utils/ImageDataUtil.h>
 #include <system/CFFI.h>
 #include <system/CFFIPointer.h>
 #include <system/Clipboard.h>
@@ -1128,6 +1129,50 @@ namespace lime
 #endif
 	}
 
+	void lime_image_data_util_multiply_alpha(double data, int pixels, int format)
+	{
+		lime_image_util_multiply_alpha((uint8_t*)(uintptr_t)data, pixels, format);
+	}
+
+	void lime_image_data_util_unmultiply_alpha(double data, int pixels, int format)
+	{
+		lime_image_util_unmultiply_alpha((uint8_t*)(uintptr_t)data, pixels, format);
+	}
+
+	void lime_image_data_util_fill_rect(double data, int stride, int offset, int width, int height, int rgba, int format, bool premultiplied)
+	{
+		lime_image_util_fill_rect((uint8_t*)(uintptr_t)data, stride, offset, width, height, (uint32_t)rgba, format, premultiplied ? 1 : 0);
+	}
+
+	void lime_image_data_util_set_format(double data, int pixels, int fromFormat, int toFormat)
+	{
+		lime_image_util_set_format((uint8_t*)(uintptr_t)data, pixels, fromFormat, toFormat);
+	}
+
+	void lime_image_data_util_color_transform(double data, int stride, int offset, int width, int height, int format, bool premultiplied, double tables)
+	{
+		lime_image_util_color_transform((uint8_t*)(uintptr_t)data, stride, offset, width, height, format, premultiplied ? 1 : 0, (const uint8_t*)(uintptr_t)tables);
+	}
+
+	void lime_image_data_util_copy(double dest, double source, double params, bool blend)
+	{
+		const int* p = (const int*)(uintptr_t)params;
+
+		if (blend)
+		{
+			lime_image_util_blend((uint8_t*)(uintptr_t)dest, p[0], p[1], p[2], p[3], (const uint8_t*)(uintptr_t)source, p[4], p[5], p[6], p[7], p[8], p[9]);
+		}
+		else
+		{
+			lime_image_util_convert((uint8_t*)(uintptr_t)dest, p[0], p[1], p[2], p[3], (const uint8_t*)(uintptr_t)source, p[4], p[5], p[6], p[7], p[8], p[9]);
+		}
+	}
+
+	bool lime_image_data_util_stack_blur(double data, int width, int height, int radiusX, int radiusY, int iterations)
+	{
+		return lime_image_util_stack_blur((uint8_t*)(uintptr_t)data, width, height, radiusX, radiusY, iterations) != 0;
+	}
+
 	int lime_system_get_device_form()
 	{
 		return System::GetDeviceForm();
@@ -1945,6 +1990,13 @@ namespace lime
 	DEFINE_PRIME0(lime_system_get_thermal_state);
 	DEFINE_PRIME0(lime_system_get_low_power_mode);
 	DEFINE_PRIME0(lime_system_get_device_form);
+	DEFINE_PRIME3v(lime_image_data_util_multiply_alpha);
+	DEFINE_PRIME3v(lime_image_data_util_unmultiply_alpha);
+	DEFINE_PRIME8v(lime_image_data_util_fill_rect);
+	DEFINE_PRIME4v(lime_image_data_util_set_format);
+	DEFINE_PRIME8v(lime_image_data_util_color_transform);
+	DEFINE_PRIME4v(lime_image_data_util_copy);
+	DEFINE_PRIME6(lime_image_data_util_stack_blur);
 	DEFINE_PRIME0(lime_system_get_device_vendor);
 	DEFINE_PRIME3(lime_system_get_directory);
 	DEFINE_PRIME1(lime_system_get_display);

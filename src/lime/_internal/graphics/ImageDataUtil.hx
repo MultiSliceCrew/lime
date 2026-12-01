@@ -15,12 +15,54 @@ import lime.math.Vector2;
 import lime.math.Vector4;
 import lime.system.Endian;
 import lime.utils.BytePointer;
+import lime.utils.DataPointer;
+import lime.utils.Int32Array;
 import lime.utils.UInt8Array;
+#if (lime_cffi && cpp && !macro)
+import lime._internal.backend.native.NativeCFFI;
+#end
 
 @:access(lime.graphics.ImageBuffer)
 @:access(lime.math.RGBA)
+#if (lime_cffi && cpp && !macro)
+@:access(lime._internal.backend.native.NativeCFFI)
+#end
 class ImageDataUtil
 {
+	#if (lime_cffi && cpp && !macro)
+	private static var __copyParams:Int32Array;
+	private static var __colorTables:UInt8Array;
+
+	private static inline function __pointer(data:UInt8Array):Float
+	{
+		return (DataPointer.fromArrayBufferView(data) : Float);
+	}
+
+	private static function __nativeCopy(destData:UInt8Array, destView:ImageDataView, destFormat:PixelFormat, destPremultiplied:Bool, destStride:Int,
+			sourceData:UInt8Array, sourceView:ImageDataView, sourceFormat:PixelFormat, sourcePremultiplied:Bool, sourceStride:Int, blend:Bool):Void
+	{
+		if (destView.width <= 0 || destView.height <= 0)
+			return;
+
+		if (__copyParams == null)
+			__copyParams = new Int32Array(10);
+
+		var params = __copyParams;
+		params[0] = destStride;
+		params[1] = destView.row(0);
+		params[2] = destFormat;
+		params[3] = destPremultiplied ? 1 : 0;
+		params[4] = sourceStride;
+		params[5] = sourceView.row(0);
+		params[6] = sourceFormat;
+		params[7] = sourcePremultiplied ? 1 : 0;
+		params[8] = destView.width;
+		params[9] = destView.height;
+
+		NativeCFFI.lime_image_data_util_copy(__pointer(destData), __pointer(sourceData), (DataPointer.fromArrayBufferView(params) : Float), blend);
+	}
+	#end
+
 	public static function displaceMap(target:Image, source:Image, map:Image, mapPoint:Vector2, componentX:Vector4, componentY:Vector4, smooth:Bool):Void
 	{
 		var targetData:UInt8Array = target.buffer.data;
@@ -167,6 +209,24 @@ class ImageDataUtil
 		var redTable = colorMatrix.getRedTable();
 		var greenTable = colorMatrix.getGreenTable();
 		var blueTable = colorMatrix.getBlueTable();
+
+		#if (lime_cffi && cpp && !macro)
+		if (dataView.width > 0 && dataView.height > 0)
+		{
+			if (__colorTables == null)
+				__colorTables = new UInt8Array(1024);
+			var tables = __colorTables;
+			tables.set(redTable, 0);
+			tables.set(greenTable, 256);
+			tables.set(blueTable, 512);
+			tables.set(alphaTable, 768);
+			NativeCFFI.lime_image_data_util_color_transform(__pointer(data), image.buffer.stride, dataView.row(0), dataView.width, dataView.height, format,
+				premultiplied, __pointer(tables));
+		}
+		image.dirty = true;
+		image.version++;
+		return;
+		#end
 
 		var row, offset, pixel:RGBA = 0;
 
@@ -321,6 +381,17 @@ class ImageDataUtil
 
 			if (!useAlphaImage)
 			{
+				#if (lime_cffi && cpp && !macro)
+				if (sourceBytesPerPixel == 4 && destBytesPerPixel == 4)
+				{
+					__nativeCopy(destData, destView, destFormat, destPremultiplied, image.buffer.stride, sourceData, sourceView, sourceFormat,
+						sourcePremultiplied, sourceImage.buffer.stride, blend);
+					image.dirty = true;
+					image.version++;
+					return;
+				}
+				#end
+
 				if (blend)
 				{
 					for (y in 0...destView.height)
@@ -506,10 +577,21 @@ class ImageDataUtil
 
 		var format = image.buffer.format;
 		var premultiplied = image.buffer.premultiplied;
+
+		var dataView = new ImageDataView(image, rect);
+
+		#if (lime_cffi && cpp && !macro)
+		if (dataView.width > 0 && dataView.height > 0)
+			NativeCFFI.lime_image_data_util_fill_rect(__pointer(data), image.buffer.stride, dataView.row(0), dataView.width, dataView.height, fillColor, format,
+				premultiplied);
+		image.dirty = true;
+		image.version++;
+		return;
+		#end
+
 		if (premultiplied)
 			fillColor.multiplyAlpha();
 
-		var dataView = new ImageDataView(image, rect);
 		var row;
 
 		for (y in 0...dataView.height)
@@ -929,6 +1011,10 @@ class ImageDataUtil
 
 		var format = image.buffer.format;
 		var length = Std.int(data.length / 4);
+
+		#if (lime_cffi && cpp && !macro)
+		NativeCFFI.lime_image_data_util_multiply_alpha(__pointer(data), length, format);
+		#else
 		var pixel:RGBA = 0;
 
 		for (i in 0...length)
@@ -936,6 +1022,7 @@ class ImageDataUtil
 			pixel.readUInt8(data, i * 4, format, false);
 			pixel.writeUInt8(data, i * 4, format, true);
 		}
+		#end
 
 		image.buffer.premultiplied = true;
 		image.dirty = true;
@@ -1058,6 +1145,14 @@ class ImageDataUtil
 		var data = image.buffer.data;
 		if (data == null)
 			return;
+
+		#if (lime_cffi && cpp && !macro)
+		NativeCFFI.lime_image_data_util_set_format(__pointer(data), Std.int(data.length / 4), image.format, format);
+		image.buffer.format = format;
+		image.dirty = true;
+		image.version++;
+		return;
+		#end
 
 		var index:Int;
 		var length = Std.int(data.length / 4);
@@ -1351,6 +1446,10 @@ class ImageDataUtil
 
 		var format = image.buffer.format;
 		var length = Std.int(data.length / 4);
+
+		#if (lime_cffi && cpp && !macro)
+		NativeCFFI.lime_image_data_util_unmultiply_alpha(__pointer(data), length, format);
+		#else
 		var pixel:RGBA = 0;
 
 		for (i in 0...length)
@@ -1358,6 +1457,7 @@ class ImageDataUtil
 			pixel.readUInt8(data, i * 4, format, true);
 			pixel.writeUInt8(data, i * 4, format, false);
 		}
+		#end
 
 		image.buffer.premultiplied = false;
 		image.dirty = true;

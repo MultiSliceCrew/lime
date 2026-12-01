@@ -203,6 +203,7 @@
 
 		<file name="src/app/Application.cpp" />
 		<file name="src/graphics/ImageBuffer.cpp" />
+		<file name="src/graphics/utils/ImageDataUtil.c" />
 		<file name="src/math/Matrix3.cpp" />
 		<file name="src/math/Rectangle.cpp" />
 		<file name="src/math/Vector2.cpp" />
