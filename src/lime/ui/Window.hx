@@ -153,6 +153,10 @@ class Window
 	public var title(get, set):String;
 	public var visible(get, set):Bool;
 	public var alwaysOnTop(get, set):Bool;
+	public var keyboardGrab(get, set):Bool;
+	public var focusable(get, set):Bool;
+	public var progressState(get, set):WindowProgressState;
+	public var progress(get, set):Float;
 	public var width(get, set):Int;
 	public var x(get, set):Int;
 	public var y(get, set):Int;
@@ -175,6 +179,9 @@ class Window
 	@:noCompletion private var __displayScale:Float;
 	@:noCompletion private var __title:String;
 	@:noCompletion private var __alwaysOnTop:Bool;
+	@:noCompletion private var __focusable:Bool = true;
+	@:noCompletion private var __progressState:WindowProgressState = NONE;
+	@:noCompletion private var __progress:Float = 0;
 	@:noCompletion private var __width:Int;
 	@:noCompletion private var __x:Int;
 	@:noCompletion private var __y:Int;
@@ -314,6 +321,76 @@ class Window
 	public function warpMouse(x:Int, y:Int):Void
 	{
 		__backend.warpMouse(x, y);
+	}
+
+	public function flash(mode:WindowFlashMode = BRIEFLY):Bool
+	{
+		return __backend.flash(mode);
+	}
+
+	public function confineMouse(rect:Null<Rectangle>):Bool
+	{
+		return __backend.setMouseRect(rect);
+	}
+
+	public function setAspectRatio(minAspect:Float, maxAspect:Float):Bool
+	{
+		return __backend.setAspectRatio(minAspect, maxAspect);
+	}
+
+	public function showSystemMenu(x:Int, y:Int):Bool
+	{
+		return __backend.showSystemMenu(x, y);
+	}
+
+	public function setProgress(state:WindowProgressState, value:Float = -1):Void
+	{
+		progressState = state;
+		if (value >= 0) progress = value;
+	}
+
+	@:noCompletion private function get_keyboardGrab():Bool
+	{
+		return __backend.getKeyboardGrab();
+	}
+
+	@:noCompletion private function set_keyboardGrab(value:Bool):Bool
+	{
+		return __backend.setKeyboardGrab(value);
+	}
+
+	@:noCompletion private function get_focusable():Bool
+	{
+		return __focusable;
+	}
+
+	@:noCompletion private function set_focusable(value:Bool):Bool
+	{
+		if (__backend.setFocusable(value)) __focusable = value;
+		return __focusable;
+	}
+
+	@:noCompletion private function get_progressState():WindowProgressState
+	{
+		return __progressState;
+	}
+
+	@:noCompletion private function set_progressState(value:WindowProgressState):WindowProgressState
+	{
+		__backend.setProgressState(value);
+		return __progressState = value;
+	}
+
+	@:noCompletion private function get_progress():Float
+	{
+		return __progress;
+	}
+
+	@:noCompletion private function set_progress(value:Float):Float
+	{
+		value = value < 0 ? 0 : (value > 1 ? 1 : value);
+		__backend.setProgressValue(value);
+		return __progress = value;
 	}
 
 	// Get & Set Methods

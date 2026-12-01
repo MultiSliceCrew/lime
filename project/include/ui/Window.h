@@ -91,6 +91,15 @@ namespace lime
 		const char *SetTitle(const char *title);
 		bool SetVisible(bool visible);
 		bool SetAlwaysOnTop(bool alwaysOnTop);
+		bool Flash(int operation);
+		bool SetProgressState(int state);
+		bool SetProgressValue(float value);
+		bool GetKeyboardGrab();
+		bool SetKeyboardGrab(bool grabbed);
+		bool SetMouseRect(Rectangle *rect);
+		bool SetAspectRatio(float minAspect, float maxAspect);
+		bool SetFocusable(bool focusable);
+		bool ShowSystemMenu(int x, int y);
 		void WarpMouse(int x, int y);
 
 		Application *currentApplication;

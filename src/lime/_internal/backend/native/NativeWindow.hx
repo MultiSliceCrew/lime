@@ -722,6 +722,78 @@ class NativeWindow
 		return value;
 	}
 
+	public function flash(operation:Int):Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_flash(handle, operation);
+		#end
+		return false;
+	}
+
+	public function setProgressState(state:Int):Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_set_progress_state(handle, state);
+		#end
+		return false;
+	}
+
+	public function setProgressValue(value:Float):Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_set_progress_value(handle, value);
+		#end
+		return false;
+	}
+
+	public function getKeyboardGrab():Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_get_keyboard_grab(handle);
+		#end
+		return false;
+	}
+
+	public function setKeyboardGrab(value:Bool):Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_set_keyboard_grab(handle, value);
+		#end
+		return false;
+	}
+
+	public function setMouseRect(rect:Rectangle):Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_set_mouse_rect(handle, rect);
+		#end
+		return false;
+	}
+
+	public function setAspectRatio(minAspect:Float, maxAspect:Float):Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_set_aspect_ratio(handle, minAspect, maxAspect);
+		#end
+		return false;
+	}
+
+	public function setFocusable(value:Bool):Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_set_focusable(handle, value);
+		#end
+		return false;
+	}
+
+	public function showSystemMenu(x:Int, y:Int):Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_show_system_menu(handle, x, y);
+		#end
+		return false;
+	}
+
 	public function warpMouse(x:Int, y:Int):Void
 	{
 		#if (!macro && lime_cffi)

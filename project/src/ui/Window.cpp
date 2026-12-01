@@ -727,6 +727,96 @@ namespace lime
 		return alwaysOnTop;
 	}
 
+	bool Window::Flash(int operation)
+	{
+		SDL_FlashOperation flash = SDL_FLASH_BRIEFLY;
+
+		if (operation == 0)
+			flash = SDL_FLASH_CANCEL;
+		else if (operation == 2)
+			flash = SDL_FLASH_UNTIL_FOCUSED;
+
+		return SDL_FlashWindow(sdlWindow, flash);
+	}
+
+	bool Window::SetProgressState(int state)
+	{
+		SDL_ProgressState progress = SDL_PROGRESS_STATE_NONE;
+
+		switch (state)
+		{
+			case 1:
+				progress = SDL_PROGRESS_STATE_INDETERMINATE;
+				break;
+			case 2:
+				progress = SDL_PROGRESS_STATE_NORMAL;
+				break;
+			case 3:
+				progress = SDL_PROGRESS_STATE_PAUSED;
+				break;
+			case 4:
+				progress = SDL_PROGRESS_STATE_ERROR;
+				break;
+			default:
+				break;
+		}
+
+		return SDL_SetWindowProgressState(sdlWindow, progress);
+	}
+
+	bool Window::SetProgressValue(float value)
+	{
+		if (value < 0)
+			value = 0;
+		if (value > 1)
+			value = 1;
+
+		return SDL_SetWindowProgressValue(sdlWindow, value);
+	}
+
+	bool Window::GetKeyboardGrab()
+	{
+		return SDL_GetWindowKeyboardGrab(sdlWindow);
+	}
+
+	bool Window::SetKeyboardGrab(bool grabbed)
+	{
+		SDL_SetWindowKeyboardGrab(sdlWindow, grabbed);
+
+		return SDL_GetWindowKeyboardGrab(sdlWindow);
+	}
+
+	bool Window::SetMouseRect(Rectangle *rect)
+	{
+		if (!rect || rect->width <= 0 || rect->height <= 0)
+		{
+			return SDL_SetWindowMouseRect(sdlWindow, NULL);
+		}
+
+		SDL_Rect bounds;
+		bounds.x = (int)rect->x;
+		bounds.y = (int)rect->y;
+		bounds.w = (int)rect->width;
+		bounds.h = (int)rect->height;
+
+		return SDL_SetWindowMouseRect(sdlWindow, &bounds);
+	}
+
+	bool Window::SetAspectRatio(float minAspect, float maxAspect)
+	{
+		return SDL_SetWindowAspectRatio(sdlWindow, minAspect, maxAspect);
+	}
+
+	bool Window::SetFocusable(bool focusable)
+	{
+		return SDL_SetWindowFocusable(sdlWindow, focusable);
+	}
+
+	bool Window::ShowSystemMenu(int x, int y)
+	{
+		return SDL_ShowWindowSystemMenu(sdlWindow, x, y);
+	}
+
 	void Window::WarpMouse(int x, int y)
 	{
 		SDL_WarpMouseInWindow(sdlWindow, x, y);

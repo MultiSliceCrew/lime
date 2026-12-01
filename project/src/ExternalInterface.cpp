@@ -1788,6 +1788,67 @@ namespace lime
 		return targetWindow->SetAlwaysOnTop(alwaysOnTop);
 	}
 
+	bool lime_window_flash(value window, int operation)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+		return targetWindow->Flash(operation);
+	}
+
+	bool lime_window_set_progress_state(value window, int state)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+		return targetWindow->SetProgressState(state);
+	}
+
+	bool lime_window_set_progress_value(value window, double progress)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+		return targetWindow->SetProgressValue((float)progress);
+	}
+
+	bool lime_window_get_keyboard_grab(value window)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+		return targetWindow->GetKeyboardGrab();
+	}
+
+	bool lime_window_set_keyboard_grab(value window, bool grabbed)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+		return targetWindow->SetKeyboardGrab(grabbed);
+	}
+
+	bool lime_window_set_mouse_rect(value window, value rect)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+
+		if (val_is_null(rect))
+		{
+			return targetWindow->SetMouseRect(NULL);
+		}
+
+		Rectangle _rect = Rectangle(rect);
+		return targetWindow->SetMouseRect(&_rect);
+	}
+
+	bool lime_window_set_aspect_ratio(value window, double minAspect, double maxAspect)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+		return targetWindow->SetAspectRatio((float)minAspect, (float)maxAspect);
+	}
+
+	bool lime_window_set_focusable(value window, bool focusable)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+		return targetWindow->SetFocusable(focusable);
+	}
+
+	bool lime_window_show_system_menu(value window, int x, int y)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+		return targetWindow->ShowSystemMenu(x, y);
+	}
+
 	void lime_window_warp_mouse(value window, int x, int y)
 	{
 		Window *targetWindow = (Window *)val_data(window);
@@ -2075,6 +2136,15 @@ namespace lime
 	DEFINE_PRIME2(lime_window_set_title);
 	DEFINE_PRIME2(lime_window_set_visible);
 	DEFINE_PRIME2(lime_window_set_always_on_top);
+	DEFINE_PRIME2(lime_window_flash);
+	DEFINE_PRIME2(lime_window_set_progress_state);
+	DEFINE_PRIME2(lime_window_set_progress_value);
+	DEFINE_PRIME1(lime_window_get_keyboard_grab);
+	DEFINE_PRIME2(lime_window_set_keyboard_grab);
+	DEFINE_PRIME2(lime_window_set_mouse_rect);
+	DEFINE_PRIME3(lime_window_set_aspect_ratio);
+	DEFINE_PRIME2(lime_window_set_focusable);
+	DEFINE_PRIME3(lime_window_show_system_menu);
 	DEFINE_PRIME3v(lime_window_warp_mouse);
 	DEFINE_PRIME1(lime_window_get_opacity);
 	DEFINE_PRIME2v(lime_window_set_opacity);

@@ -1376,6 +1376,51 @@ class HTML5Window
 		return value;
 	}
 
+	public function flash(operation:Int):Bool
+	{
+		return false;
+	}
+
+	public function setProgressState(state:Int):Bool
+	{
+		return false;
+	}
+
+	public function setProgressValue(value:Float):Bool
+	{
+		return false;
+	}
+
+	public function getKeyboardGrab():Bool
+	{
+		return false;
+	}
+
+	public function setKeyboardGrab(value:Bool):Bool
+	{
+		return false;
+	}
+
+	public function setMouseRect(rect:Rectangle):Bool
+	{
+		return false;
+	}
+
+	public function setAspectRatio(minAspect:Float, maxAspect:Float):Bool
+	{
+		return false;
+	}
+
+	public function setFocusable(value:Bool):Bool
+	{
+		return false;
+	}
+
+	public function showSystemMenu(x:Int, y:Int):Bool
+	{
+		return false;
+	}
+
 	private function updateSize():Void
 	{
 		if (!parent.__resizable)
