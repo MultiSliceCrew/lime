@@ -16,6 +16,7 @@ import lime._internal.format.PNG;
 import lime._internal.format.WEBP;
 import lime._internal.graphics.ImageCanvasUtil;
 import lime._internal.graphics.ImageDataUtil;
+import lime._internal.graphics.ImageTransformUtil;
 import lime.app.Application;
 import lime.app.Future;
 import lime.app.Promise;
@@ -914,6 +915,57 @@ class Image
 		offsetY = 0;
 		width = newWidth;
 		height = newHeight;
+	}
+
+	public function flip(horizontal:Bool = true, vertical:Bool = false):Void
+	{
+		if (!prepareTransform()) return;
+		ImageTransformUtil.flip(this, horizontal, vertical);
+	}
+
+	public function rotate(quarterTurns:Int = 1):Void
+	{
+		if (!prepareTransform()) return;
+		ImageTransformUtil.rotate(this, quarterTurns);
+	}
+
+	public function crop(x:Int, y:Int, width:Int, height:Int):Image
+	{
+		if (!prepareTransform()) return null;
+		return ImageTransformUtil.crop(this, x, y, width, height);
+	}
+
+	public function grayscale(amount:Float = 1):Void
+	{
+		if (!prepareTransform()) return;
+		ImageTransformUtil.grayscale(this, amount);
+	}
+
+	public function invert():Void
+	{
+		if (!prepareTransform()) return;
+		ImageTransformUtil.invert(this);
+	}
+
+	public function adjust(brightness:Float = 0, contrast:Float = 0, saturation:Float = 0):Void
+	{
+		if (!prepareTransform()) return;
+		ImageTransformUtil.adjust(this, brightness, contrast, saturation);
+	}
+
+	public function tint(color:Int, amount:Float = 1):Void
+	{
+		if (!prepareTransform()) return;
+		ImageTransformUtil.tint(this, color, amount);
+	}
+
+	@:noCompletion private function prepareTransform():Bool
+	{
+		if (buffer == null || buffer.width <= 0 || buffer.height <= 0) return false;
+		#if (js && html5)
+		if (type == CANVAS) ImageCanvasUtil.convertToData(this);
+		#end
+		return type == DATA && buffer.data != null;
 	}
 
 	/**

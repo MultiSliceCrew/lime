@@ -4,6 +4,7 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Added image transforms to `Image`: `flip(horizontal, vertical)`, `rotate(quarterTurns)`, `crop(x, y, width, height)` returning a new image, `grayscale(amount)`, `invert()`, `adjust(brightness, contrast, saturation)` and `tint(color, amount)`. They work on any pixel format, keep premultiplied alpha, handle sub images with an offset, and turn canvas images into data images on HTML5.
 - Image operations now run in native C code (`project/src/graphics/utils/ImageDataUtil.c`) on native targets: premultiply and unpremultiply alpha (about 4x and 16x faster), `fillRect`, `colorTransform`, `setFormat`, `copyPixels` with and without alpha blending between any pixel formats, and the stack blur used by `gaussianBlur`. The results match the Haxe code byte for byte; the Haxe code stays for the other targets.
 - Added `lime.system.MobilePerformance` with the display refresh rate, the supported refresh rates, a preferred refresh rate, sustained performance mode, power save mode, thermal status and headroom, and the Android game mode.
 - Android picks the highest refresh rate of the current resolution at startup. Set `ANDROID_DEFAULT_REFRESH_RATE` to keep the system default.
