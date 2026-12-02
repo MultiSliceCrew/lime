@@ -573,10 +573,8 @@ class Assets
 				for (id in library.list(null))
 				{
 					cache.audio.remove(id);
-					cache.bytes.remove(id);
 					cache.font.remove(id);
 					cache.image.remove(id);
-					cache.text.remove(id);
 				}
 			}
 
