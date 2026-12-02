@@ -1,6 +1,6 @@
 package lime.system;
 
-import lime.system.PoweState;
+import lime.system.PowerState;
 
 class PowerInfo
 {

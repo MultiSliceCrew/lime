@@ -28,7 +28,10 @@ namespace lime
 		Uint64 previous;
 		Uint64 frame;
 		Uint64 target;
+		Uint64 deadline;
 	};
+
+	static const Uint64 BACKGROUND_FRAME_TIME = 50000000;
 
 	Application *Application::currentApplication = 0;
 
@@ -835,6 +838,7 @@ namespace lime
 	void Application::SetFrameRate(double frameRate)
 	{
 		frameTime.target = frameRate < 1 ? 0 : (Uint64)std::llround(1e9 / frameRate);
+		frameTime.deadline = 0;
 
 #ifdef IPHONE
 		if (currentWindow)
@@ -858,24 +862,44 @@ namespace lime
 
 	void Application::FramePacer()
 	{
-		// Measure the total duration of the current frame (update + render)
-		frameTime.current = SDL_GetTicksNS();
-		frameTime.frame = frameTime.current - frameTime.previous;
-		frameTime.previous = frameTime.current;
+		Uint64 now = SDL_GetTicksNS();
 
 #ifndef IPHONE
-		// If the frame was faster than the target frame time, delay to cap FPS
-		if (frameTime.frame < frameTime.target)
-		{
-			// Pause for the remaining time to maintain a consistent frame rate
-			SDL_DelayPrecise(frameTime.target - frameTime.frame);
+		Uint64 target = frameTime.target;
 
-			// Measure the actual time spent waiting and add it to frameTime
-			frameTime.current = SDL_GetTicksNS();
-			frameTime.frame += frameTime.current - frameTime.previous;
-			frameTime.previous = frameTime.current;
+		if (background && target < BACKGROUND_FRAME_TIME)
+		{
+			target = BACKGROUND_FRAME_TIME;
+		}
+
+		if (target > 0)
+		{
+			if (frameTime.deadline == 0)
+			{
+				frameTime.deadline = frameTime.previous + target;
+			}
+
+			if (now < frameTime.deadline)
+			{
+				SDL_DelayPrecise(frameTime.deadline - now);
+				now = SDL_GetTicksNS();
+			}
+
+			frameTime.deadline += target;
+
+			if (now >= frameTime.deadline)
+			{
+				frameTime.deadline = now + target;
+			}
+		}
+		else
+		{
+			frameTime.deadline = 0;
 		}
 #endif
+
+		frameTime.frame = now - frameTime.previous;
+		frameTime.previous = now;
 	}
 
 	bool Application::Update()
