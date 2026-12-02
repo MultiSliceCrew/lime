@@ -29,6 +29,52 @@ namespace lime
 			return false;
 		}
 
+		if (surface->format == SDL_PIXELFORMAT_INDEX8)
+		{
+			SDL_Palette *palette = SDL_GetSurfacePalette(surface);
+
+			if (palette)
+			{
+				Uint32 key = 0;
+				bool hasKey = SDL_SurfaceHasColorKey(surface) && SDL_GetSurfaceColorKey(surface, &key);
+
+				imageBuffer->Resize(surface->w, surface->h, 32);
+
+				unsigned char *dst = imageBuffer->data->buffer->b;
+				const unsigned char *src = (const unsigned char *)surface->pixels;
+
+				for (int y = 0; y < surface->h; y++)
+				{
+					const unsigned char *row = src + (size_t)y * surface->pitch;
+
+					for (int x = 0; x < surface->w; x++)
+					{
+						unsigned char index = row[x];
+						SDL_Color color = {0, 0, 0, 0};
+
+						if (index < palette->ncolors)
+						{
+							color = palette->colors[index];
+						}
+
+						if (hasKey && index == key)
+						{
+							color.a = 0;
+						}
+
+						*dst++ = color.r;
+						*dst++ = color.g;
+						*dst++ = color.b;
+						*dst++ = color.a;
+					}
+				}
+
+				SDL_DestroySurface(surface);
+
+				return true;
+			}
+		}
+
 		if (surface->format != SDL_PIXELFORMAT_RGBA32)
 		{
 			SDL_Surface *old_surface = surface;
@@ -43,7 +89,14 @@ namespace lime
 
 		imageBuffer->Resize(surface->w, surface->h, 32);
 
-		memcpy(imageBuffer->data->buffer->b, surface->pixels, surface->h * surface->pitch);
+		size_t rowBytes = (size_t)surface->w * 4;
+		unsigned char *target = imageBuffer->data->buffer->b;
+		const unsigned char *source = (const unsigned char *)surface->pixels;
+
+		for (int y = 0; y < surface->h; y++)
+		{
+			memcpy(target + (size_t)y * rowBytes, source + (size_t)y * surface->pitch, rowBytes);
+		}
 
 		SDL_DestroySurface(surface);
 
