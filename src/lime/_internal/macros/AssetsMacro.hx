@@ -290,8 +290,7 @@ class AssetsMacro
 	{
 		var fields = embedData(":sound");
 		// CFFILoader.h(248) : NOT Implemented:api_buffer_data
-		if (fields == null || Context.defined("html5") || !Context.defined("openfl"))
-			return null;
+		if (fields == null || Context.defined("html5") || !Context.defined("openfl")) return null;
 
 		var definition = macro class Temp
 			{

@@ -1,7 +1,6 @@
 package lime._internal.backend.html5;
 
 import lime.app.Event;
-
 #if macro
 import haxe.macro.Context;
 import haxe.macro.Expr;
@@ -131,7 +130,16 @@ class HTML5Thread
 	}
 
 	#if !macro
-	private static inline function zeroDelay():Promise<Dynamic>
+	private static var __yieldChannel:Dynamic;
+	private static var __yieldResolves:Array<Dynamic->Void> = [];
+
+	/**
+		Resolves once the browser has run the tasks already waiting, which delivers the messages
+		that have arrived. A message posted to a `MessageChannel` waits for them as a zero-delay
+		timer does, but browsers hold nested timers to about 4 ms and not messages, so a worker that
+		reads its messages between calls of a work function isn't held to about 250 calls a second.
+	**/
+	private static function zeroDelay():Promise<Dynamic>
 	{
 		return new Promise<Dynamic>(function(resolve, _):Void
 		{
@@ -337,9 +345,10 @@ abstract WorkFunction<T:haxe.Constraints.Function>(WorkFunctionData<T>) from Wor
 	@:noCompletion @:dox(hide) #if !macro @:from #end
 	public static #if !macro macro #end function fromFunction(func:ExprOf<haxe.Constraints.Function>)
 	{
-		var defaultOutput:Expr = macro {
-			func: $func
-		};
+		var defaultOutput:Expr = macro
+			{
+				func: $func
+			};
 
 		if (!Context.defined("lime-threads"))
 		{
@@ -366,11 +375,12 @@ abstract WorkFunction<T:haxe.Constraints.Function>(WorkFunctionData<T>) from Wor
 			var classPath:String = matcher.matched(1);
 			var functionName:String = matcher.matched(2);
 
-			return macro {
-				func: $func,
-				classPath: $v{classPath},
-				functionName: $v{functionName}
-			};
+			return macro
+				{
+					func: $func,
+					classPath: $v{classPath},
+					functionName: $v{functionName}
+				};
 		}
 	}
 

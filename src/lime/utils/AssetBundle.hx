@@ -24,11 +24,17 @@ class AssetBundle
 		paths = new Array();
 	}
 
+	/**
+		The bundle in the zip `bytes` hold, or `null` when they aren't a zip.
+	**/
 	public static function fromBytes(bytes:Bytes):AssetBundle
 	{
 		return __extractBundle(new BytesInput(bytes));
 	}
 
+	/**
+		The bundle in the zip file at `path`, or `null` when it can't be read as one.
+	**/
 	public static function fromFile(path:String):AssetBundle
 	{
 		var bytes = LimeBytes.fromFile(path);
@@ -41,9 +47,19 @@ class AssetBundle
 		return __extractBundle(new BytesInput(bytes));
 	}
 
+	/**
+		Reads the bundle in the zip `bytes` hold. The future fails, saying why, when they aren't a zip.
+	**/
 	public static function loadFromBytes(bytes:Bytes):Future<AssetBundle>
 	{
-		return Future.withValue(fromBytes(bytes));
+		try
+		{
+			return Future.withValue(__extractBundle(new BytesInput(bytes)));
+		}
+		catch (e:Dynamic)
+		{
+			return cast Future.withError("Not a zip file: " + Std.string(e));
+		}
 	}
 
 	public static function loadFromFile(path:String):Future<AssetBundle>
@@ -63,6 +79,10 @@ class AssetBundle
 			{
 				var bytes:LimeBytes = entry.data;
 				bundle.data.set(entry.fileName, bytes.decompress(DEFLATE));
+
+				// Let go of the compressed data once inflated, rather than keeping
+				// the whole zip until every entry is
+				entry.data = null;
 			}
 			else
 			{

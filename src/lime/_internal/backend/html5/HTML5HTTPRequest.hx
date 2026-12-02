@@ -44,10 +44,9 @@ class HTML5HTTPRequest
 
 	public function cancel():Void
 	{
-		if (request != null)
-		{
-			request.abort();
-		}
+		// Nothing more is reported for the load, as with URLLoader.close(), and one waiting its turn
+		// is not made
+		release();
 	}
 
 	public function init(parent:_IHTTPRequest):Void
@@ -55,9 +54,9 @@ class HTML5HTTPRequest
 		this.parent = parent;
 	}
 
-	private function load(uri:String, progress:Dynamic, readyStateChange:Dynamic):Void
+	private function load(request:XMLHttpRequest, uri:String, progress:Dynamic, readyStateChange:Dynamic):Void
 	{
-		request = new XMLHttpRequest();
+		this.request = request;
 
 		if (parent.method == POST)
 		{
@@ -174,6 +173,8 @@ class HTML5HTTPRequest
 
 	public function loadData(uri:String):Future<Bytes>
 	{
+		release();
+
 		var promise = new Promise<Bytes>();
 
 		if (activeRequests < requestLimit)
@@ -244,6 +245,8 @@ class HTML5HTTPRequest
 
 	public function loadText(uri:String):Future<String>
 	{
+		release();
+
 		var promise = new Promise<String>();
 
 		if (activeRequests < requestLimit)
@@ -290,7 +293,7 @@ class HTML5HTTPRequest
 		}
 	}
 
-	private function processResponse():Void
+	private function processResponse(request:XMLHttpRequest):Void
 	{
 		if (parent.enableResponseHeaders)
 		{
@@ -311,6 +314,27 @@ class HTML5HTTPRequest
 		}
 
 		parent.responseStatus = request.status;
+	}
+
+	// Cancelling, or loading again, drops the load under way, or waiting its turn, which reports
+	// nothing more, as on native targets, and gives back its place
+	private function release():Void
+	{
+		if (request != null)
+		{
+			var request = this.request;
+			this.request = null;
+			request.onreadystatechange = null;
+			request.abort();
+
+			activeRequests--;
+			processQueue();
+		}
+
+		for (item in Lambda.filter(requestQueue, function(item) return item.instance == this))
+		{
+			requestQueue.remove(item);
+		}
 	}
 
 	private static inline function __createBlobURIFromBytes(bytes:Bytes, type:String):String
@@ -345,6 +369,63 @@ class HTML5HTTPRequest
 	private static function __fixProtocol(protocol:String):String
 	{
 		return (protocol == null || protocol == "") ? "http:" : protocol;
+	}
+
+	private static inline var IMAGE_NO_ANSWER = "no answer came, as when the network fails or an answer from another origin has no CORS headers";
+	private static inline var IMAGE_UNDECODED = "the browser could not decode it as an image";
+
+	private static function __failImage(promise:Promise<Image>, uri:String, reason:String):Void
+	{
+		promise.error(new _HTTPRequestErrorResponse("Cannot load image " + uri + ": " + reason, null));
+	}
+
+	private static function __statusOf(request:XMLHttpRequest):String
+	{
+		return request.statusText != null && request.statusText != "" ? request.status + " " + request.statusText : Std.string(request.status);
+	}
+
+	/**
+		Why an image element failed to load, as it doesn't say: what the server answers, asked for again and dropped
+		once its status comes, or that no answer came. An image in memory, or one the server gave, the browser
+		couldn't decode
+	**/
+	private static function __whyImageFailed(uri:String, done:String->Void):Void
+	{
+		if (__isInMemoryURI(uri))
+		{
+			done(IMAGE_UNDECODED);
+			return;
+		}
+
+		var request = new XMLHttpRequest();
+		var told = false;
+		var tell = function(reason:String)
+		{
+			if (told) return;
+			told = true;
+			done(reason);
+		};
+
+		request.onreadystatechange = function(_)
+		{
+			// From HEADERS_RECEIVED, the status is known, and the body isn't wanted
+			if (told || request.readyState < 2 || request.status == 0) return;
+			var status:Int = request.status;
+			var answer = __statusOf(request);
+			tell(status >= 200 && status < 400 ? "the server answered " + answer + ", and " + IMAGE_UNDECODED : "the server answered " + answer);
+			request.abort();
+		};
+		request.onerror = function(_) tell(IMAGE_NO_ANSWER);
+
+		try
+		{
+			request.open("GET", uri, true);
+			request.send(null);
+		}
+		catch (e:Dynamic)
+		{
+			tell(IMAGE_NO_ANSWER);
+		}
 	}
 
 	private static function __isInMemoryURI(uri:String):Bool
@@ -389,6 +470,9 @@ class HTML5HTTPRequest
 
 	public function __loadData(uri:String, promise:Promise<Bytes>):Void
 	{
+		// Each load has its own, as the instance may be loaded again
+		var request = new XMLHttpRequest();
+
 		var progress = function(event)
 		{
 			promise.progress(event.loaded, event.total);
@@ -398,6 +482,9 @@ class HTML5HTTPRequest
 		{
 			if (request.readyState != 4)
 				return;
+
+			// Done, so a listener can load again
+			this.request = null;
 
 			var bytes = null;
 			if (request.responseType == NONE)
@@ -414,23 +501,21 @@ class HTML5HTTPRequest
 
 			if (request.status != null && ((request.status >= 200 && request.status < 400)))
 			{
-				processResponse();
+				processResponse(request);
 				promise.complete(bytes);
 			}
 			else
 			{
-				processResponse();
+				processResponse(request);
 				promise.error(new _HTTPRequestErrorResponse(request.status, bytes));
 			}
-
-			request = null;
 
 			activeRequests--;
 			processQueue();
 		}
 
 		binary = true;
-		load(uri, progress, readyStateChange);
+		load(request, uri, progress, readyStateChange);
 	}
 
 	private static function __loadImage(uri:String, promise:Promise<Image>, options:Int):Void
@@ -596,6 +681,8 @@ class HTML5HTTPRequest
 
 	private function __loadText(uri:String, promise:Promise<String>):Void
 	{
+		var request = new XMLHttpRequest();
+
 		var progress = function(event)
 		{
 			promise.progress(event.loaded, event.total);
@@ -608,23 +695,21 @@ class HTML5HTTPRequest
 
 			if (request.status != null && ((request.status >= 200 && request.status < 400)))
 			{
-				processResponse();
+				processResponse(request);
 				promise.complete(request.responseText);
 			}
 			else
 			{
-				processResponse();
+				processResponse(request);
 				promise.error(new _HTTPRequestErrorResponse(request.status, request.responseText));
 			}
-
-			request = null;
 
 			activeRequests--;
 			processQueue();
 		}
 
 		binary = false;
-		load(uri, progress, readyStateChange);
+		load(request, uri, progress, readyStateChange);
 	}
 
 	private static function __revokeBlobURI(uri:String, options:Int):Void

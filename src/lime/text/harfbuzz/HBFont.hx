@@ -171,5 +171,11 @@ abstract HBFont(CFFIPointer) from CFFIPointer to CFFIPointer
 		#end
 		return value;
 	}
+
+	// C++ and Neko give an anonymous object with x and y, which isn't a Vector2
+	@:noCompletion private static function __toVector2(value:Dynamic):Vector2
+	{
+		return value == null ? null : new Vector2(value.x, value.y);
+	}
 }
 #end

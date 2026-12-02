@@ -7,6 +7,7 @@ import lime.media.howlerjs.Howl;
 import lime.media.howlerjs.Howler;
 
 @:access(lime.media.AudioBuffer)
+@:access(lime.media.AudioSource)
 class HTML5AudioSource
 {
 	private var handle:Int = -1;

@@ -8,17 +8,22 @@ import js.html.MediaQueryListEvent;
 import js.Browser;
 
 import lime.app.Application;
+import lime.app.FrameOptions;
+import lime.app.FrameProfile;
+import lime.app.VSyncMode;
 import lime.media.AudioManager;
 import lime.system.Orientation;
 import lime.system.Theme;
 import lime.system.Sensor;
 import lime.system.SensorType;
+import lime.system.System;
 import lime.ui.GamepadAxis;
 import lime.ui.KeyCode;
 import lime.ui.KeyModifier;
 import lime.ui.Gamepad;
 import lime.ui.GamepadButton;
 import lime.ui.Joystick;
+import lime.ui.Menu;
 import lime.ui.Window;
 
 @:access(lime._internal.backend.html5.HTML5Window)
@@ -33,7 +38,12 @@ class HTML5Application
 	private var gyroscope:Sensor;
 	private var systemThemeQuery:MediaQueryList;
 	private var currentUpdate:Float;
+	// The last few times between animation frames, for the display's period, and when the last came
+	private var displayIntervals:Array<Float> = [];
+	private var lastAnimationFrame:Float = -1;
 	private var deltaTime:Float;
+	// What onUpdate's last time rounded off, carried to the next
+	private var deltaRemainder:Float = 0;
 	private var framePeriod:Float;
 	private var lastAnimationFrame:Float;
 	private var frameFallbackWorker:Dynamic;
@@ -41,10 +51,21 @@ class HTML5Application
 	private var frameFallbackTimer:Int = -1;
 	private var frameFallbackActive:Bool = false;
 	private var gameDeviceCache = new Map<Int, GameDeviceData>();
+	// Where the browser says when a pad connects, pads are read only while one is connected
+	private var gamepadEvents:Bool;
+	private var gamepadsConnected:Int = 0;
 	private var hidden:Bool;
+	// Where metaHidesKeyUp, the keys other than modifiers that onKeyDown was dispatched for and
+	// onKeyUp not yet, in the order they went down
+	private var keysDown:Array<KeyCode> = [];
+	// Keys given their onKeyUp when Command was released, which can still be held
+	private var keysUpWithMeta:Array<KeyCode> = [];
 	private var lastUpdate:Float;
+	// Browsers on macOS and iOS dispatch no keyup for a key released while Command is held
+	private var metaHidesKeyUp:Bool;
 	private var nextUpdate:Float;
 	private var parent:Application;
+	private var preferVisibilityChange:Bool;
 	#if stats
 	private var stats:Dynamic;
 	#end
@@ -58,6 +79,38 @@ class HTML5Application
 		nextUpdate = 0;
 		lastAnimationFrame = 0;
 		framePeriod = -1;
+
+		// mobile Safari sometimes dispatches the blur event, but completely
+		// skips the matching focus event. for instance, when opening the tab
+		// switcher and returning to the exact same tab. it may depend on which
+		// type of HTML element has focus, though.
+		//
+		// sometimes, mobile Safari doesn't dispatch the blur and focus events
+		// at all! however, it always dispatches the visibilitychange event when
+		// switching to a different tab, or to a different app, so we prefer to
+		// use visibilitychange instead, but only on iOS.
+		//
+		// on desktop, we should continue to use the blur and focus events
+		// because the page will be considered to remain visible when losing
+		// focus to another app. the visibilitychange event seems to be
+		// dispatched on desktop when changing tabs only. desktop Safari behaves
+		// like other desktop browsers.
+		//
+		// Note: Android behaves more similarly to desktop than to iOS.
+
+		#if haxe4
+		preferVisibilityChange = js.Lib.typeof(Browser.document.visibilityState) == "string"
+			&& ~/(iPad|iPhone|iPod).*OS/gi.match(Browser.window.navigator.userAgent);
+		#else
+		preferVisibilityChange = untyped __js__ ('typeof document.visibilityState === "string"')
+			&& ~/(iPad|iPhone|iPod).*OS/gi.match(Browser.window.navigator.userAgent);
+		#end
+		if (preferVisibilityChange)
+		{
+			hidden = Browser.document.hidden;
+		}
+
+		metaHidesKeyUp = ~/Mac|iPhone|iPad|iPod/.match(Browser.navigator.platform);
 
 		AudioManager.init();
 
@@ -247,6 +300,38 @@ class HTML5Application
 		return keyCode;
 	}
 
+	public function configureFrameTiming(profile:FrameProfile, frameRate:Float, options:FrameOptions):Void
+	{
+		// 0 runs a frame on every animation frame; any other rate is a cap, 60 and above too
+		if (frameRate == 0)
+		{
+			framePeriod = -1;
+		}
+		else if (frameRate > 0)
+		{
+			framePeriod = 1000.0 / frameRate;
+		}
+		else
+		{
+			framePeriod = 1000;
+		}
+
+		var idleFrameRate:Null<Float> = Reflect.hasField(options, "idleFrameRate") ? options.idleFrameRate : null;
+		idlePeriod = (idleFrameRate != null && idleFrameRate > 0) ? 1000.0 / idleFrameRate : 0;
+	}
+
+	public function requestFrame():Void
+	{
+		// Taken on the browser's next animation frame
+		frameRequested = true;
+	}
+
+	public function requestDelivery():Void
+	{
+		// Taken on the browser's next animation frame, by its update if one is due
+		deliveryRequested = true;
+	}
+
 	public function exec():Int
 	{
 		Browser.window.addEventListener("keydown", handleKeyEvent, false);
@@ -397,12 +482,16 @@ class HTML5Application
 	{
 		// TODO: Support independent window frame rates
 
-		for (window in parent.__windows)
+		// navigator.getGamepads() makes a new snapshot each time, so it isn't called while no pad is
+		// connected, as browsers expose a pad only once it is used on the page and say so
+		if (!gamepadEvents || gamepadsConnected > 0)
 		{
-			window.__backend.updateSize();
+			updateGameDevices();
 		}
 
-		updateGameDevices();
+		// The time requestAnimationFrame gives is when the browser's frame began, which comes at
+		// even intervals where performance.now() in the callback doesn't
+		currentUpdate = (timestamp != null && timestamp > 0) ? timestamp : Browser.window.performance.now();
 
 		currentUpdate = Browser.window.performance.now();
 		if (lastAnimationFrame < currentUpdate)
@@ -410,13 +499,37 @@ class HTML5Application
 			lastAnimationFrame = currentUpdate;
 		}
 
-		if (currentUpdate >= nextUpdate)
+		// While no frame is asked for, frames come at the idle rate where that is the slower
+		if (due && idlePeriod > 0 && idlePeriod > framePeriod && !frameRequested)
+		{
+			due = currentUpdate >= lastUpdate + idlePeriod - FRAME_SLACK;
+		}
+
+		if (due)
 		{
 			#if stats
 			stats.begin();
 			#end
 
+			// A new size clears the canvas, so it is taken in a frame that draws again before the
+			// page is painted (#2556)
+			for (window in parent.__windows)
+			{
+				window.__backend.updateSizeForFrame();
+			}
+
+			// This frame is the one that was asked for. One asked for while it runs comes after it.
+			frameRequested = false;
+			// And its update hands over what waits for the main thread
+			deliveryRequested = false;
+			lastDelivery = currentUpdate;
 			deltaTime = currentUpdate - lastUpdate;
+			parent.frameDeltaTime = deltaTime;
+
+			// Whole milliseconds, which add up to the time that passed, as on native targets
+			var elapsed = deltaTime + deltaRemainder;
+			var rounded = Math.round(elapsed);
+			deltaRemainder = elapsed - rounded;
 
 			for (window in parent.__windows)
 			{
@@ -435,7 +548,16 @@ class HTML5Application
 			}
 			else
 			{
-				nextUpdate = currentUpdate - (currentUpdate % framePeriod) + framePeriod;
+				// From when this frame was due, so frames that come late keep the rate, or from when
+				// it came if that was earlier, so a display a little faster than the rate never
+				// builds up enough to skip one. A frame more than a period late starts afresh.
+				// A display faster than the rate by more than a frame a second is held to the rate,
+				// from when each frame was due, so frames that come up to FRAME_SLACK early can't
+				// let every display frame through (#2621)
+				var rate = 1000 / framePeriod;
+				var fasterDisplay = displayPeriod <= 0 || displayPeriod < framePeriod * rate / (rate + 1);
+				nextUpdate = (fasterDisplay ? nextUpdate : Math.min(currentUpdate, nextUpdate)) + framePeriod;
+				if (nextUpdate < currentUpdate) nextUpdate = currentUpdate + framePeriod;
 			}
 
 			lastUpdate = currentUpdate;
@@ -524,6 +646,39 @@ class HTML5Application
 		parent.onThemeChange.dispatch();
 	}
 
+	// The display's period, the median of the last few times between animation frames, or 0 until
+	// there are enough of them since the page last stopped giving frames
+	private function updateDisplayPeriod(time:Float):Float
+	{
+		var interval = time - lastAnimationFrame;
+		lastAnimationFrame = time;
+
+		if (interval <= 0 || interval > 100)
+		{
+			displayIntervals = [];
+			return 0;
+		}
+
+		displayIntervals.push(interval);
+		if (displayIntervals.length > 5) displayIntervals.shift();
+		if (displayIntervals.length < 3) return 0;
+
+		var sorted = displayIntervals.copy();
+		sorted.sort(Reflect.compare);
+		return sorted[sorted.length >> 1];
+	}
+
+	public function setMenu(menu:Menu):Void
+	{
+		// Shown by the windows without a menu of their own
+		for (window in parent.__windows)
+		{
+			if (window.__menu == null) window.__backend.setMenu(null);
+		}
+	}
+
+	public function setVSyncMode(mode:VSyncMode):Void {}
+
 	private function handleKeyEvent(event:KeyboardEvent):Void
 	{
 		if (parent.window != null)
@@ -589,7 +744,7 @@ class HTML5Application
 			switch (event.type)
 			{
 				case "focus":
-					if (hidden)
+					if (!preferVisibilityChange && hidden)
 					{
 						parent.window.onFocusIn.dispatch();
 						parent.window.onActivate.dispatch();
@@ -597,7 +752,10 @@ class HTML5Application
 					}
 
 				case "blur":
-					if (!hidden)
+					// Keys released while the page has no focus dispatch no keyup to it
+					keysDown = [];
+
+					if (!preferVisibilityChange && !hidden)
 					{
 						parent.window.onFocusOut.dispatch();
 						parent.window.onDeactivate.dispatch();
@@ -626,23 +784,19 @@ class HTML5Application
 					}
 
 				case "visibilitychange":
-					if (Browser.document.hidden)
+					if (Browser.document.hidden) keysDown = [];
+
+					if (Browser.document.hidden && !hidden)
 					{
-						if (!hidden)
-						{
-							parent.window.onFocusOut.dispatch();
-							parent.window.onDeactivate.dispatch();
-							hidden = true;
-						}
+						parent.window.onFocusOut.dispatch();
+						parent.window.onDeactivate.dispatch();
+						hidden = true;
 					}
-					else
+					else if (!Browser.document.hidden && hidden)
 					{
-						if (hidden)
-						{
-							parent.window.onFocusIn.dispatch();
-							parent.window.onActivate.dispatch();
-							hidden = false;
-						}
+						parent.window.onFocusIn.dispatch();
+						parent.window.onActivate.dispatch();
+						hidden = false;
 					}
 
 				case "resize":
@@ -669,6 +823,23 @@ class HTML5Application
 
 					// 	}
 			}
+		}
+	}
+
+	private function handleGamepadEvent(event:Dynamic):Void
+	{
+		switch (event.type)
+		{
+			case "gamepadconnected":
+				gamepadsConnected++;
+
+			case "gamepaddisconnected":
+				if (gamepadsConnected > 0) gamepadsConnected--;
+
+				// Some browsers leave a pad out of getGamepads() once it's gone, so polling wouldn't see it go
+				forgetGameDevice(event.gamepad != null ? event.gamepad.index : -1);
+
+			default:
 		}
 	}
 
@@ -735,6 +906,8 @@ class HTML5Application
 				for (i in 0...data.buttons.length)
 				{
 					value = data.buttons[i].value;
+					// When the browser last read the gamepad, on the clock key events use
+					var timestamp = data.timestamp != null ? Std.int(data.timestamp) : System.getTimer();
 
 					if (value != cache.buttons[i])
 					{
@@ -813,14 +986,28 @@ class HTML5Application
 					}
 				}
 			}
-			else if (cache.connected)
+			else
 			{
-				cache.connected = false;
-
-				Joystick.__disconnect(id);
-				Gamepad.__disconnect(id);
+				forgetGameDevice(id);
 			}
 		}
+
+		// Or the list can end before it
+		for (id in [for (id in gameDeviceCache.keys()) if (id >= devices.length) id])
+		{
+			forgetGameDevice(id);
+		}
+	}
+
+	/** Forgets a pad that has gone, so one that connects at its index after it is connected afresh **/
+	private function forgetGameDevice(id:Int):Void
+	{
+		var cache = gameDeviceCache.get(id);
+		if (cache == null || !cache.connected) return;
+
+		gameDeviceCache.remove(id);
+		Joystick.__disconnect(id);
+		Gamepad.__disconnect(id);
 	}
 }
 

@@ -137,7 +137,8 @@ abstract ConfigData(Dynamic) to Dynamic from Dynamic
 	{
 		if (exists(id))
 		{
-			return get(id) == "true";
+			// A value from a project file is a String, and one an HXP project sets may be a Bool
+			return Std.string(get(id)) == "true";
 		}
 
 		return defaultValue;

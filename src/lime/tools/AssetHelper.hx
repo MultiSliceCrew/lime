@@ -215,6 +215,24 @@ class AssetHelper
 		return manifest;
 	}
 
+	/**
+		The first 10 hex digits of the MD5 of an asset's file, or null where it has none,
+		so a browser loads it again once its content changes.
+	**/
+	private static function contentVersion(asset:Asset):String
+	{
+		try
+		{
+			if (asset.sourcePath != null && asset.sourcePath != "" && FileSystem.exists(asset.sourcePath) && !FileSystem.isDirectory(asset.sourcePath))
+			{
+				return haxe.crypto.Md5.make(File.getBytes(asset.sourcePath)).toHex().substr(0, 10);
+			}
+		}
+		catch (e:Dynamic) {}
+
+		return null;
+	}
+
 	public static function createManifests(project:HXProject, targetDirectory:String = null):Array<AssetManifest>
 	{
 		var libraryNames = new Map<String, Bool>();
@@ -299,6 +317,10 @@ class AssetHelper
 			else
 			{
 				assetData.path = asset.resourceName;
+
+				// The URL changes with the asset's content, rather than with every build
+				var version = contentVersion(asset);
+				if (version != null) assetData.version = version;
 
 				if (asset.embed != false || (asset.library != null && libraries.exists(asset.library) && libraries[asset.library].preload))
 				{

@@ -42,7 +42,7 @@ class HTML5Helper
 	{
 		if (project.app.url != null && project.app.url != "")
 		{
-			System.openURL(project.app.url);
+			CommandHelper.openURL(project.app.url);
 		}
 		else
 		{
@@ -56,21 +56,8 @@ class HTML5Helper
 				port = Std.parseInt(project.targetFlags.get("port"));
 			}
 
-			if (port != 0)
-			{
-				args.push("-p");
-				args.push(Std.string(port));
-				Log.info("", "\x1b[1mStarting local web server:\x1b[0m http://localhost:" + port);
-			}
-			else
-			{
-				Log.info("", "\x1b[1mStarting local web server:\x1b[0m http://localhost:[3000*]");
-			}
-
-			if (!project.targetFlags.exists("nolaunch"))
-			{
-				args.push("-o");
-			}
+			// Other machines, such as a phone, reach it only when asked to
+			var host = project.targetFlags.exists("host") ? project.targetFlags.get("host") : "127.0.0.1";
 
 			if (!Log.verbose)
 			{

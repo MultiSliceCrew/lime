@@ -105,6 +105,9 @@ class CommandLineTools
 			case "config":
 				displayConfig();
 
+			case "diagnose":
+				BuildEnvironment.printReport();
+
 			case "setup":
 				platformSetup();
 
@@ -125,6 +128,12 @@ class CommandLineTools
 				}
 
 				var project = initializeProject();
+
+				if (project != null && (command == "build" || command == "test") && BuildEnvironment.usesHxcpp(project))
+				{
+					BuildEnvironment.checkHxcpp();
+				}
+
 				buildProject(project);
 
 			case "rebuild":
@@ -219,7 +228,7 @@ class CommandLineTools
 
 					switch (haxelib.name)
 					{
-						case "hxcpp":
+						case "hxcpp", "libhxcpp":
 							hxmlPath = Path.combine(haxelibPath, "tools/hxcpp/compile.hxml");
 
 						case "haxelib":
@@ -361,6 +370,12 @@ class CommandLineTools
 						// TODO: Fix use of initialize without resetting reference?
 
 						project = initializeProject(project, targetName);
+
+						if (BuildEnvironment.usesHxcpp(project, true))
+						{
+							BuildEnvironment.checkHxcpp();
+						}
+
 						buildProject(project);
 
 						if (Log.verbose)
@@ -717,7 +732,7 @@ class CommandLineTools
 		];
 
 		var basicCommands = ["config", "create", "clean", "update", "build", "run", "test", "help"];
-		var additionalCommands = ["trace", "deploy", "display", "rebuild", "install", "remove", "upgrade", "setup"];
+		var additionalCommands = ["trace", "deploy", "display", "rebuild", "install", "remove", "upgrade", "setup", "diagnose"];
 
 		if (targetFlags.exists("openfl"))
 		{
@@ -807,6 +822,14 @@ class CommandLineTools
 					+ commandName
 					+ " process <file>\x1b[0m \x1b[3;37m(directory)\x1b[0m \x1b[3;37m[options]\x1b[0m");
 
+			case "diagnose":
+				Log.println(" " + Log.accentColor + "Usage:\x1b[0m \x1b[1m" + commandName + " diagnose\x1b[0m");
+				Log.println("");
+				Log.println(" Prints the Haxe, Lime, OpenFL, libhxcpp and hxcpp versions, with git commits for git");
+				Log.println(" checkouts, the C++ compiler hxcpp picks, the host, and what Lime's native libraries");
+				Log.println(" were built from, as plain text to paste into a bug report.");
+				return;
+
 			default:
 				displayInfo();
 
@@ -878,6 +901,11 @@ class CommandLineTools
 		if (isBuildCommand && command != "run" && command != "trace")
 		{
 			Log.println("  \x1b[1m-clean\x1b[0m -- Add a \"clean\" action before running the current command");
+		}
+
+		if (command == "build" || command == "test")
+		{
+			Log.println("  \x1b[1m-noupdate\x1b[0m -- Disable the \"update\" action before running the current command");
 		}
 
 		Log.println("  \x1b[1m-nocolor\x1b[0m -- Disable ANSI format codes in output");
@@ -1539,9 +1567,14 @@ class CommandLineTools
 			return null;
 		}
 
-		if (project == null || (command != "rebuild" && project.sources.length == 0 && !FileSystem.exists(project.app.main + ".hx")))
+		if (project == null)
 		{
 			Log.error("You must have a \"project.xml\" file or specify another valid project file when using the '" + command + "' command");
+			return null;
+		}
+		else if (command != "rebuild" && project.sources.length == 0 && !FileSystem.exists(project.app.main + ".hx"))
+		{
+			Log.error("Main class \"" + project.app.main + "\" not found. Expected: " + Log.accentColor + FileSystem.absolutePath(project.app.main + ".hx") + Log.resetColor + "\nDid you mean to include a <source /> element in your \"project.xml\" file?");
 			return null;
 		}
 
@@ -1695,6 +1728,7 @@ class CommandLineTools
 		}
 
 		MapTools.copyKeysDynamic(userDefines, project.haxedefs);
+		ProjectHelper.keepWindowScaleForOlderOpenFL(project);
 
 		getBuildNumber(project, (project.command == "build" || project.command == "test"));
 
@@ -1807,7 +1841,7 @@ class CommandLineTools
 				overrides.haxeflags.push(argument);
 				catchHaxeFlag = false;
 			}
-			else if (argument == "-args" || argument == "--")
+			else if (argument == "-args" || argument == "--args" || argument == "--")
 			{
 				catchArguments = true;
 			}

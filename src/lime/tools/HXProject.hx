@@ -760,6 +760,11 @@ class HXProject extends Script
 			defines.set("targetType", "js");
 			defines.set("js", "1");
 		}
+		else if (target == Platform.HTML5)
+		{
+			defines.set("targetType", "js");
+			defines.set("js", "1");
+		}
 
 		if (debug)
 		{
@@ -1045,6 +1050,89 @@ class HXProject extends Script
 		return System.hostPlatform;
 	}
 
+	/**
+		What `haxelib path` prints for a library given a path of its own, which haxelib
+		doesn't know of: its extraParams.hxml, its class path and a define of its version,
+		then the same for each of its dependencies, as `haxelib path` gives them (#2565).
+	**/
+	@:noCompletion private function __overriddenHaxelibPathArgs(name:String, visited:Map<String, Bool>):Array<String>
+	{
+		var args:Array<String> = [];
+		var path = Haxelib.pathOverrides.get(name);
+		var jsonPath = Path.combine(path, "haxelib.json");
+		var extraParamsPath = Path.combine(path, "extraParams.hxml");
+		var dependencies:Dynamic = null;
+
+		visited.set(Path.standardize(path), true);
+
+		// `haxelib path` starts with the contents of extraParams.hxml
+		try
+		{
+			if (FileSystem.exists(extraParamsPath))
+			{
+				var hxmlContents = File.getContent(extraParamsPath);
+				args = hxmlContents.split("\n");
+			}
+		}
+		catch (e:Dynamic) {}
+
+		// next it prints the class path, and last a define of the library's version
+		var versionDefine:String = null;
+
+		try
+		{
+			if (FileSystem.exists(jsonPath))
+			{
+				var json = Json.parse(File.getContent(jsonPath));
+				if (json != null && json.classPath != null && json.classPath != "")
+				{
+					path = Path.addTrailingSlash(Path.combine(path, json.classPath));
+				}
+				if (json != null && json.name != null && json.version != null)
+				{
+					versionDefine = "-D " + json.name + "=" + json.version;
+				}
+				if (json != null) dependencies = json.dependencies;
+			}
+		}
+		catch (e:Dynamic) {}
+
+		args.push(path);
+		if (versionDefine != null) args.push(versionDefine);
+
+		if (dependencies != null)
+		{
+			for (dependency in Reflect.fields(dependencies))
+			{
+				var version:String = Std.string(Reflect.field(dependencies, dependency));
+				var versioned = (version != null && version != "" && version != "null") ? dependency + ":" + version : dependency;
+				var overridden = Haxelib.pathOverrides.exists(versioned) ? versioned : (Haxelib.pathOverrides.exists(dependency) ? dependency : null);
+
+				if (overridden != null)
+				{
+					if (!visited.exists(Path.standardize(Haxelib.pathOverrides.get(overridden))))
+					{
+						args = args.concat(__overriddenHaxelibPathArgs(overridden, visited));
+					}
+				}
+				else if (!visited.exists(versioned))
+				{
+					// haxelib knows this one, and gives its dependencies too
+					visited.set(versioned, true);
+
+					var cache = Log.verbose;
+					Log.verbose = Haxelib.debug;
+					var output = Haxelib.runProcess("", ["path", versioned], true, true, true);
+					Log.verbose = cache;
+
+					if (output != null) args = args.concat(output.split("\n"));
+				}
+			}
+		}
+
+		return args;
+	}
+
 	private function get_templateContext():Dynamic
 	{
 		var context:Dynamic = {};
@@ -1272,71 +1360,74 @@ class HXProject extends Script
 				var output = Haxelib.runProcess("", ["path", name], true, true, true);
 				Log.verbose = cache;
 
-				var split = output != null ? output.split("\n") : [];
-				var haxelibName:String = null;
+				if (output != null) args = output.split("\n");
+			}
 
-				for (arg in split)
+			var haxelibName:String = null;
+
+			for (arg in args)
+			{
+				arg = StringTools.trim(arg);
+
+				if (arg == "")
 				{
-					arg = StringTools.trim(arg);
+					continue;
+				}
 
-					if (arg != "")
+				if (StringTools.startsWith(arg, "Error: "))
+				{
+					Log.error(arg.substr(7));
+				}
+				else if (!StringTools.startsWith(arg, "-"))
+				{
+					var path = StringTools.trim(Path.standardize(arg));
+
+					if (path != "" && !StringTools.startsWith(path, "#"))
 					{
-						if (StringTools.startsWith(arg, "Error: "))
+						var param = "-cp " + path;
+						compilerFlags.remove(param);
+						compilerFlags.push(param);
+					}
+
+					var version = "0.0.0";
+					var jsonPath = Path.combine(path, "haxelib.json");
+
+					try
+					{
+						if (FileSystem.exists(jsonPath))
 						{
-							Log.error(arg.substr(7));
+							var json = Json.parse(File.getContent(jsonPath));
+							haxelibName = json.name;
+							compilerFlags = ArrayTools.concatUnique(compilerFlags, ["-D " + haxelibName + "=" + json.version], true);
 						}
-						else if (!StringTools.startsWith(arg, "-"))
+					}
+					catch (e:Dynamic) {}
+				}
+				else
+				{
+					if (StringTools.startsWith(arg, "-D ") && arg.indexOf("=") == -1)
+					{
+						var name = arg.substr(3);
+
+						if (name != haxelibName)
 						{
-							var path = Path.standardize(arg);
-
-							if (path != null && StringTools.trim(path) != "" && !StringTools.startsWith(StringTools.trim(path), "#"))
-							{
-								var param = "-cp " + path;
-								compilerFlags.remove(param);
-								compilerFlags.push(param);
-							}
-
-							var version = "0.0.0";
-							var jsonPath = Path.combine(path, "haxelib.json");
-
-							try
-							{
-								if (FileSystem.exists(jsonPath))
-								{
-									var json = Json.parse(File.getContent(jsonPath));
-									haxelibName = json.name;
-									compilerFlags = ArrayTools.concatUnique(compilerFlags, ["-D " + haxelibName + "=" + json.version], true);
-								}
-							}
-							catch (e:Dynamic) {}
+							compilerFlags = ArrayTools.concatUnique(compilerFlags, ["-D " + name], true);
 						}
-						else
-						{
-							if (StringTools.startsWith(arg, "-D ") && arg.indexOf("=") == -1)
-							{
-								var name = arg.substr(3);
 
-								if (name != haxelibName)
-								{
-									compilerFlags = ArrayTools.concatUnique(compilerFlags, ["-D " + name], true);
-								}
+						/*var haxelib = new Haxelib (arg.substr (3));
+							var path = Haxelib.getPath (haxelib);
+							var version = getHaxelibVersion (haxelib);
 
-								/*var haxelib = new Haxelib (arg.substr (3));
-									var path = Haxelib.getPath (haxelib);
-									var version = getHaxelibVersion (haxelib);
+							if (path != null) {
 
-									if (path != null) {
+								CompatibilityHelper.patchProject (this, haxelib, version);
+								compilerFlags = ArrayTools.concatUnique (compilerFlags, [ "-D " + haxelib.name + "=" + version ], true);
 
-										CompatibilityHelper.patchProject (this, haxelib, version);
-										compilerFlags = ArrayTools.concatUnique (compilerFlags, [ "-D " + haxelib.name + "=" + version ], true);
-
-								}*/
-							}
-							else if (!StringTools.startsWith(arg, "-L"))
-							{
-								compilerFlags = ArrayTools.concatUnique(compilerFlags, [arg], true);
-							}
-						}
+						}*/
+					}
+					else if (!StringTools.startsWith(arg, "-L"))
+					{
+						compilerFlags = ArrayTools.concatUnique(compilerFlags, [arg], true);
 					}
 				}
 			}

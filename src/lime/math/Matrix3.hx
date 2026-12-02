@@ -393,7 +393,7 @@ abstract Matrix3(Float32Array) to Float32Array
 
 	/**
 		Applies rotation to the current matrix
-		@param	theta	A rotation value in degrees
+		@param	theta	A rotation value in radians
 	**/
 	public function rotate(theta:Float):Void
 	{
@@ -492,7 +492,7 @@ abstract Matrix3(Float32Array) to Float32Array
 		Transforms a `Rectangle` instance by the current matrix
 		and returns `Rectangle` with the bounds of the transformed
 		rectangle.
-		@param	transform	A `Matrix3` instance to transform by
+		@param	rect	The `Rectangle` to transform
 		@param	result	(Optional) A `Rectangle` instance to use for the result
 		@return	A `Rectangle` represented the transformed bounds
 	**/
@@ -506,8 +506,8 @@ abstract Matrix3(Float32Array) to Float32Array
 		var ty0 = b * rect.x + d * rect.y;
 		var ty1 = ty0;
 
-		var tx = a * (rect.x + rect.width) + c * rect.y;
-		var ty = b * (rect.x + rect.width) + d * rect.y;
+		var cx = a * (rect.x + rect.width) + c * rect.y;
+		var cy = b * (rect.x + rect.width) + d * rect.y;
 
 		if (tx < tx0)
 			tx0 = tx;
@@ -518,8 +518,8 @@ abstract Matrix3(Float32Array) to Float32Array
 		if (ty > ty1)
 			ty1 = ty;
 
-		tx = a * (rect.x + rect.width) + c * (rect.y + rect.height);
-		ty = b * (rect.x + rect.width) + d * (rect.y + rect.height);
+		cx = a * (rect.x + rect.width) + c * (rect.y + rect.height);
+		cy = b * (rect.x + rect.width) + d * (rect.y + rect.height);
 
 		if (tx < tx0)
 			tx0 = tx;
@@ -530,8 +530,8 @@ abstract Matrix3(Float32Array) to Float32Array
 		if (ty > ty1)
 			ty1 = ty;
 
-		tx = a * rect.x + c * (rect.y + rect.height);
-		ty = b * rect.x + d * (rect.y + rect.height);
+		cx = a * rect.x + c * (rect.y + rect.height);
+		cy = b * rect.x + d * (rect.y + rect.height);
 
 		if (tx < tx0)
 			tx0 = tx;

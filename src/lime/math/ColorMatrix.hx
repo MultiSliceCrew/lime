@@ -94,15 +94,24 @@ abstract ColorMatrix(Float32Array) from Float32Array to Float32Array
 	}
 
 	/**
-		Adds the color multipliers from a second `ColorMatrix` to the current one
+		Combines a second `ColorMatrix` with the current one, as Flash's
+		`ColorTransform.concat()` does, so that the current one has the effect of
+		both: the multipliers multiply, and each offset of `second` is scaled by
+		the current multiplier and added to the current offset. With multipliers
+		of 1, the offsets add.
 		@param	second	The `ColorMatrix` to `concat` to the current one
 	**/
 	public function concat(second:ColorMatrix):Void
 	{
-		redMultiplier += second.redMultiplier;
-		greenMultiplier += second.greenMultiplier;
-		blueMultiplier += second.blueMultiplier;
-		alphaMultiplier += second.alphaMultiplier;
+		redOffset = redMultiplier * second.redOffset + redOffset;
+		greenOffset = greenMultiplier * second.greenOffset + greenOffset;
+		blueOffset = blueMultiplier * second.blueOffset + blueOffset;
+		alphaOffset = alphaMultiplier * second.alphaOffset + alphaOffset;
+
+		redMultiplier *= second.redMultiplier;
+		greenMultiplier *= second.greenMultiplier;
+		blueMultiplier *= second.blueMultiplier;
+		alphaMultiplier *= second.alphaMultiplier;
 	}
 
 	/**
@@ -157,9 +166,13 @@ abstract ColorMatrix(Float32Array) from Float32Array to Float32Array
 		colorMatrix.alphaOffset = 12;
 
 		var alphaTable = colorMatrix.getAlphaTable ();
-		trace (alphaTable[0]); // 12
+		trace (alphaTable[0]); // 0
 		trace (alphaTable[1]); // 13
+		trace (alphaTable[2]); // 14
 		```
+
+		An alpha of 0 always stays 0, so a fully transparent pixel stays
+		transparent whatever the offset.
 	**/
 	public function getAlphaTable():UInt8Array
 	{

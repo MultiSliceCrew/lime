@@ -7,8 +7,15 @@ import lime._internal.backend.native.NativeCFFI;
 @:access(lime._internal.backend.native.NativeCFFI)
 class Zlib
 {
-	public static function compress(bytes:Bytes):Bytes
+	/**
+		Compresses `bytes`. `level` is 0 to 9, from storing the data to the best compression,
+		or -1 for this target's default. Flash ignores it.
+	**/
+	public static function compress(bytes:Bytes, level:Int = -1):Bytes
 	{
+		if (level < -1) level = 0;
+		if (level > 9) level = 9;
+
 		#if (lime_cffi && !macro)
 		var result:Bytes = Bytes.alloc(0);
 
@@ -42,4 +49,13 @@ class Zlib
 		return null;
 		#end
 	}
+
+	#if flash
+	private static function __bytes(values:Array<Int>):Bytes
+	{
+		var bytes = Bytes.alloc(values.length);
+		for (i in 0...values.length) bytes.set(i, values[i]);
+		return bytes;
+	}
+	#end
 }
