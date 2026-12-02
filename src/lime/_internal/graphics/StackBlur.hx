@@ -189,7 +189,8 @@ class StackBlur
 			iterations = 3;
 
 		#if (lime_cffi && cpp && !macro)
-		if (image.data != null
+		if (ImageDataUtil.nativeEnabled
+			&& image.data != null
 			&& width * height * 4 <= image.data.length
 			&& @:privateAccess lime._internal.backend.native.NativeCFFI.lime_image_data_util_stack_blur((lime.utils.DataPointer.fromArrayBufferView(image.data) : Float),
 				width, height, radiusX, radiusY, iterations))
