@@ -7,6 +7,7 @@ import hxp.Haxelib;
 import hxp.Log;
 import hxp.NDLL;
 import hxp.Path;
+import hxp.System;
 
 import lime.tools.Asset;
 import lime.tools.AssetType;
@@ -1397,18 +1398,6 @@ class ProjectXMLParser extends HXProject
 						{
 							Log.warn("Ignoring unknown architecture: " + name);
 						}
-						else if (name.toLowerCase() == "x86_64")
-						{
-							ArrayTools.addUnique(architectures, Architecture.X64);
-						}
-						else if (name.toLowerCase() == "x86_32")
-						{
-							ArrayTools.addUnique(architectures, Architecture.X86);
-						}
-						else
-						{
-							Log.warn("Ignoring unknown architecture: " + name);
-						}
 					}
 
 					if (element.has.exclude)
@@ -1418,18 +1407,6 @@ class ProjectXMLParser extends HXProject
 						if (exclude != null)
 						{
 							ArrayTools.addUnique(excludeArchitectures, exclude);
-						}
-						else if (exclude.toLowerCase() == "x86_64")
-						{
-							ArrayTools.addUnique(excludeArchitectures, Architecture.X64);
-						}
-						else if (exclude.toLowerCase() == "x86_32")
-						{
-							ArrayTools.addUnique(excludeArchitectures, Architecture.X86);
-						}
-						else
-						{
-							Log.warn("Ignoring unknown architecture: " + exclude);
 						}
 						else if (exclude.toLowerCase() == "x86_64")
 						{

@@ -2,6 +2,7 @@ package lime.tools;
 
 import hxp.Haxelib;
 import hxp.Log;
+import hxp.NDLL;
 import hxp.Path;
 import hxp.System;
 

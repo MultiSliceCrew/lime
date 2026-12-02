@@ -676,7 +676,7 @@ class AndroidPlatform extends PlatformTarget
 		copyProjectAssets(destination, sourceSet + "/assets/");
 	}
 
-	private override function copyProjectAssets(outputDirectory:String, assetDirectory:String = null)
+	private override function copyProjectAssets(outputDirectory:String, assetDirectory:String = null, context:Dynamic = null)
 	{
 		if (assetDirectory == null)
 		{
@@ -695,7 +695,7 @@ class AndroidPlatform extends PlatformTarget
 			{
 				var path = Path.combine(outputDirectory, asset.targetPath);
 				System.mkdir(Path.directory(path));
-				AssetHelper.copyAsset(asset, path, project.templateContext);
+				AssetHelper.copyAsset(asset, path, context != null ? context : project.templateContext);
 			}
 			else
 			{
