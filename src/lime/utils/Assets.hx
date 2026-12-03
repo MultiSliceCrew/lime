@@ -159,6 +159,10 @@ class Assets
 	 */
 	public static function getAudioBuffer(id:String, useCache:Bool = true):AudioBuffer
 	{
+		if (AudioBuffer.isURL(id) && !exists(id, SOUND))
+		{
+			return AudioBuffer.fromURL(id, false);
+		}
 		return cast getAsset(id, SOUND, useCache);
 	}
 
@@ -405,6 +409,10 @@ class Assets
 
 	public static function loadAudioBuffer(id:String, useCache:Bool = true):Future<AudioBuffer>
 	{
+		if (AudioBuffer.isURL(id) && !exists(id, SOUND))
+		{
+			return AudioBuffer.loadFromURL(id);
+		}
 		return cast loadAsset(id, SOUND, useCache);
 	}
 

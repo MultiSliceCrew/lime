@@ -96,8 +96,21 @@ class AudioBuffer
 	@:noCompletion private var __srcMADecoder:MADecoder;
 	@:noCompletion private var __srcMAAudioBuffer:MAAudioBuffer;
 	@:noCompletion private var __srcMAAudioRingBuffer:MAAudioRingBuffer;
+	@:noCompletion private var __srcBytes:Bytes;
 	#end
 	@:noCompletion private var __srcCustom:Dynamic;
+
+	public static var urlCacheEnabled:Bool = true;
+	public static var urlCacheLimit:Int = 64 * 1024 * 1024;
+	public static var urlTimeout:Int = 30000;
+	public static var urlHeaders:Array<lime.net.HTTPRequestHeader> = [];
+
+	@:noCompletion private static var __urlCache:Map<String, Bytes> = [];
+	@:noCompletion private static var __urlCacheOrder:Array<String> = [];
+	@:noCompletion private static var __urlCacheSize:Int = 0;
+	@:noCompletion private static var __urlPending:Map<String, Array<Bytes->Void>> = [];
+
+	public var sourceURL(default, null):Null<String> = null;
 
 	/**
 		Creates a new, empty `AudioBuffer` instance.
@@ -163,6 +176,7 @@ class AudioBuffer
 			data.buffer = null;
 			data = null;
 		}
+		__srcBytes = null;
 		#end
 	}
 
@@ -187,7 +201,10 @@ class AudioBuffer
 
 		config.format = stream ? F32 : S16;
 
-		return __createFromMADecoder(MADecoder.init_memory(bytes, config), stream);
+		final buffer:AudioBuffer = __createFromMADecoder(MADecoder.init_memory(bytes, config), stream);
+		if (buffer != null && stream)
+			buffer.__srcBytes = bytes;
+		return buffer;
 		#else
 		return null;
 		#end
@@ -210,8 +227,13 @@ class AudioBuffer
 		#if (js && html5 && lime_howlerjs)
 		var audioBuffer = new AudioBuffer();
 		audioBuffer.__srcHowl = new Howl({src: [path], preload: false});
+		if (isURL(path))
+			audioBuffer.sourceURL = path;
 		return audioBuffer;
 		#elseif (lime_cffi && lime_miniaudio && !macro)
+		if (isURL(path))
+			return fromURL(path, stream);
+
 		final config:MADecoderConfig = new MADecoderConfig();
 
 		config.format = stream ? F32 : S16;
@@ -292,6 +314,13 @@ class AudioBuffer
 			return Future.withValue(null);
 		}
 
+		#if !(js && html5)
+		if (isURL(path))
+		{
+			return loadFromURL(path);
+		}
+		#end
+
 		#if (js && html5 && lime_howlerjs)
 		var promise = new lime.app.Promise<AudioBuffer>();
 
@@ -335,6 +364,263 @@ class AudioBuffer
 		return Future.withValue(null);
 		#end
 	}
+
+	public static function isURL(path:Null<String>):Bool
+	{
+		if (path == null)
+			return false;
+		final lower:String = path.substr(0, 8).toLowerCase();
+		return StringTools.startsWith(lower, 'http://') || StringTools.startsWith(lower, 'https://');
+	}
+
+	public static function loadFromURL(url:String, stream:Bool = false):Future<AudioBuffer>
+	{
+		if (url == null || url.length == 0)
+		{
+			return Future.withValue(null);
+		}
+
+		#if (js && html5 && lime_howlerjs)
+		return loadFromFile(url).then(function(buffer:AudioBuffer)
+		{
+			if (buffer != null)
+				buffer.sourceURL = url;
+			return Future.withValue(buffer);
+		});
+		#elseif (lime_cffi && lime_miniaudio && !macro)
+		var promise = new lime.app.Promise<AudioBuffer>();
+
+		loadURLBytes(url).onComplete(function(bytes:Bytes)
+		{
+			if (bytes == null || bytes.length == 0)
+			{
+				promise.error('Cannot load URL: ' + url);
+				return;
+			}
+
+			if (stream)
+			{
+				final buffer:AudioBuffer = fromBytes(bytes, true);
+				if (buffer == null)
+				{
+					promise.error('Unsupported audio format: ' + url);
+					return;
+				}
+				buffer.sourceURL = url;
+				promise.complete(buffer);
+				return;
+			}
+
+			loadFromBytes(bytes).onComplete(function(buffer:AudioBuffer)
+			{
+				if (buffer == null)
+				{
+					promise.error('Unsupported audio format: ' + url);
+					return;
+				}
+				buffer.sourceURL = url;
+				promise.complete(buffer);
+			}).onError(function(error:Dynamic)
+			{
+				promise.error(error);
+			});
+		}).onError(function(error:Dynamic)
+		{
+			promise.error(error);
+		});
+
+		return promise.future;
+		#else
+		return Future.withValue(null);
+		#end
+	}
+
+	public static function fromURL(url:String, stream:Bool = false):AudioBuffer
+	{
+		if (url == null || url.length == 0)
+		{
+			return null;
+		}
+
+		#if (js && html5 && lime_howlerjs)
+		return fromFile(url, stream);
+		#elseif (lime_cffi && lime_miniaudio && !macro && sys)
+		var bytes:Bytes = __urlCache.get(url);
+		if (bytes == null)
+		{
+			bytes = __downloadSync(url);
+			if (bytes == null)
+				return null;
+			__cacheURL(url, bytes);
+		}
+		final buffer:AudioBuffer = fromBytes(bytes, stream);
+		if (buffer != null)
+			buffer.sourceURL = url;
+		return buffer;
+		#else
+		return null;
+		#end
+	}
+
+	public static function loadURLBytes(url:String):Future<Bytes>
+	{
+		var promise = new lime.app.Promise<Bytes>();
+
+		final cached:Bytes = __urlCache.get(url);
+		if (cached != null)
+		{
+			__touchURL(url);
+			promise.complete(cached);
+			return promise.future;
+		}
+
+		final waiting:Array<Bytes->Void> = __urlPending.get(url);
+		if (waiting != null)
+		{
+			waiting.push(function(bytes:Bytes)
+			{
+				if (bytes != null)
+					promise.complete(bytes);
+				else
+					promise.error('Cannot load URL: ' + url);
+			});
+			return promise.future;
+		}
+
+		__urlPending.set(url, []);
+
+		var request = new lime.net.HTTPRequest<Bytes>(url);
+		request.timeout = urlTimeout;
+		request.followRedirects = true;
+		for (header in urlHeaders)
+			request.headers.push(header);
+
+		request.load().onComplete(function(bytes:Bytes)
+		{
+			final ok:Bool = bytes != null && bytes.length > 0;
+			if (ok)
+				__cacheURL(url, bytes);
+			__finishPending(url, ok ? bytes : null);
+			if (ok)
+				promise.complete(bytes);
+			else
+				promise.error('Cannot load URL: ' + url);
+		}).onError(function(error:Dynamic)
+		{
+			__finishPending(url, null);
+			promise.error('Cannot load URL: ' + url + ' (' + Std.string(request.responseStatus) + ')');
+		});
+
+		return promise.future;
+	}
+
+	public static function preloadURL(url:String):Future<Bytes>
+	{
+		return loadURLBytes(url);
+	}
+
+	public static function isURLCached(url:String):Bool
+	{
+		return __urlCache.exists(url);
+	}
+
+	public static function clearURLCache(?url:String):Void
+	{
+		if (url != null)
+		{
+			final bytes:Bytes = __urlCache.get(url);
+			if (bytes != null)
+			{
+				__urlCacheSize -= bytes.length;
+				__urlCache.remove(url);
+				__urlCacheOrder.remove(url);
+			}
+			return;
+		}
+		__urlCache = [];
+		__urlCacheOrder = [];
+		__urlCacheSize = 0;
+	}
+
+	@:noCompletion private static function __finishPending(url:String, bytes:Bytes):Void
+	{
+		final waiting:Array<Bytes->Void> = __urlPending.get(url);
+		__urlPending.remove(url);
+		if (waiting != null)
+		{
+			for (callback in waiting)
+				callback(bytes);
+		}
+	}
+
+	@:noCompletion private static function __touchURL(url:String):Void
+	{
+		__urlCacheOrder.remove(url);
+		__urlCacheOrder.push(url);
+	}
+
+	@:noCompletion private static function __cacheURL(url:String, bytes:Bytes):Void
+	{
+		if (!urlCacheEnabled || bytes == null || bytes.length > urlCacheLimit)
+			return;
+		if (__urlCache.exists(url))
+		{
+			__touchURL(url);
+			return;
+		}
+		__urlCache.set(url, bytes);
+		__urlCacheOrder.push(url);
+		__urlCacheSize += bytes.length;
+		while (__urlCacheSize > urlCacheLimit && __urlCacheOrder.length > 1)
+		{
+			final oldest:String = __urlCacheOrder.shift();
+			final removed:Bytes = __urlCache.get(oldest);
+			__urlCache.remove(oldest);
+			if (removed != null)
+				__urlCacheSize -= removed.length;
+		}
+	}
+
+	#if sys
+	@:noCompletion private static function __downloadSync(url:String):Bytes
+	{
+		var current:String = url;
+		for (_ in 0...5)
+		{
+			final http:haxe.Http = new haxe.Http(current);
+			final output:haxe.io.BytesOutput = new haxe.io.BytesOutput();
+			var status:Int = 0;
+			var location:String = null;
+			var failed:Bool = false;
+			http.cnxTimeout = urlTimeout / 1000;
+			for (header in urlHeaders)
+				http.setHeader(header.name, header.value);
+			http.onStatus = function(value:Int) status = value;
+			http.onError = function(_) failed = true;
+			try
+			{
+				http.customRequest(false, output);
+			}
+			catch (_:Dynamic)
+			{
+				failed = true;
+			}
+			if (status >= 300 && status < 400)
+			{
+				location = http.responseHeaders == null ? null : http.responseHeaders.get('Location') ?? http.responseHeaders.get('location');
+				if (location != null)
+				{
+					current = location;
+					continue;
+				}
+			}
+			if (failed || status < 200 || status >= 300)
+				return null;
+			return output.getBytes();
+		}
+		return null;
+	}
+	#end
 
 	#if (js && html5 && lime_howlerjs)
 	@:noCompletion private static function __createFromBytes(bytes:Bytes, preload:Bool):AudioBuffer
