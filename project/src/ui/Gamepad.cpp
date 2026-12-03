@@ -110,4 +110,49 @@ namespace lime
 		SDL_SetGamepadLED(it->second, red, green, blue);
 	}
 
+	void Gamepad::RumbleTriggers(int id, double leftRumble, double rightRumble, int duration)
+	{
+		auto it = gameControllers.find(id);
+
+		if (it == gameControllers.end())
+			return;
+
+		leftRumble = (leftRumble < 0.0) ? 0.0 : (leftRumble > 1.0) ? 1.0 : leftRumble;
+		rightRumble = (rightRumble < 0.0) ? 0.0 : (rightRumble > 1.0) ? 1.0 : rightRumble;
+
+		SDL_RumbleGamepadTriggers(it->second, static_cast<Uint16>(leftRumble * 0xFFFF), static_cast<Uint16>(rightRumble * 0xFFFF), duration);
+	}
+
+	int Gamepad::GetCapabilities(int id)
+	{
+		auto it = gameControllers.find(id);
+
+		if (it == gameControllers.end())
+			return 0;
+
+		SDL_PropertiesID props = SDL_GetGamepadProperties(it->second);
+
+		if (props == 0)
+			return 0;
+
+		int result = 0;
+
+		if (SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false))
+			result |= 1;
+
+		if (SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_TRIGGER_RUMBLE_BOOLEAN, false))
+			result |= 2;
+
+		if (SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_RGB_LED_BOOLEAN, false))
+			result |= 4;
+
+		if (SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_MONO_LED_BOOLEAN, false))
+			result |= 8;
+
+		if (SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_PLAYER_LED_BOOLEAN, false))
+			result |= 16;
+
+		return result;
+	}
+
 } // namespace lime

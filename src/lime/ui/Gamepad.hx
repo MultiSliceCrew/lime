@@ -76,6 +76,54 @@ class Gamepad
 		#end
 	}
 
+	public var hasRumble(get, never):Bool;
+	public var hasTriggerRumble(get, never):Bool;
+	public var hasLED(get, never):Bool;
+	public var hasPlayerLED(get, never):Bool;
+
+	public function rumbleTriggers(leftRumble:Float, rightRumble:Float, duration:Int):Void
+	{
+		#if (lime_cffi && !macro)
+		NativeCFFI.lime_gamepad_rumble_triggers(this.id, leftRumble, rightRumble, duration);
+		#end
+	}
+
+	public function stopRumble():Void
+	{
+		rumble(0, 0, 0);
+		if (hasTriggerRumble)
+			rumbleTriggers(0, 0, 0);
+	}
+
+	public function getCapabilities():Int
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_gamepad_get_capabilities(this.id);
+		#else
+		return 0;
+		#end
+	}
+
+	@:noCompletion private function get_hasRumble():Bool
+	{
+		return (getCapabilities() & 1) != 0;
+	}
+
+	@:noCompletion private function get_hasTriggerRumble():Bool
+	{
+		return (getCapabilities() & 2) != 0;
+	}
+
+	@:noCompletion private function get_hasLED():Bool
+	{
+		return (getCapabilities() & (4 | 8)) != 0;
+	}
+
+	@:noCompletion private function get_hasPlayerLED():Bool
+	{
+		return (getCapabilities() & 16) != 0;
+	}
+
 	@:noCompletion private static function __connect(id:Int):Void
 	{
 		if (!devices.exists(id))

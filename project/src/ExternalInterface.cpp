@@ -653,6 +653,16 @@ namespace lime
 		Gamepad::SetLED(id, red, green, blue);
 	}
 
+	void lime_gamepad_rumble_triggers(int id, double leftRumble, double rightRumble, int duration)
+	{
+		Gamepad::RumbleTriggers(id, leftRumble, rightRumble, duration);
+	}
+
+	int lime_gamepad_get_capabilities(int id)
+	{
+		return Gamepad::GetCapabilities(id);
+	}
+
 	bool lime_gzip_compress(value buffer, value bytes)
 	{
 		Bytes data(buffer);
@@ -2023,6 +2033,8 @@ namespace lime
 	DEFINE_PRIME1(lime_gamepad_get_power_info);
 	DEFINE_PRIME4v(lime_gamepad_rumble);
 	DEFINE_PRIME4v(lime_gamepad_set_led);
+	DEFINE_PRIME4v(lime_gamepad_rumble_triggers);
+	DEFINE_PRIME1(lime_gamepad_get_capabilities);
 	DEFINE_PRIME2(lime_gzip_compress);
 	DEFINE_PRIME2(lime_gzip_decompress);
 	DEFINE_PRIME4(lime_image_encode);
