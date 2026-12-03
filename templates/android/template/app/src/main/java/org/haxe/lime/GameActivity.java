@@ -345,6 +345,105 @@ public class GameActivity extends SDLActivity {
 	::end::
 
 
+	public static boolean hasVibrator () {
+
+		return vibrator != null && vibrator.hasVibrator ();
+
+	}
+
+
+	public static boolean hasAmplitudeControl () {
+
+		return hasVibrator () && vibrator.hasAmplitudeControl ();
+
+	}
+
+
+	public static void vibrate (int duration, int amplitude) {
+
+		if (!hasVibrator () || duration <= 0) return;
+
+		int value = amplitude <= 0 ? VibrationEffect.DEFAULT_AMPLITUDE : Math.min (255, amplitude);
+
+		try {
+
+			vibrator.vibrate (VibrationEffect.createOneShot (duration, value));
+
+		} catch (Exception e) {}
+
+	}
+
+
+	public static void vibratePattern (int[] timings, int[] amplitudes, int repeat) {
+
+		if (!hasVibrator () || timings == null || timings.length == 0) return;
+
+		long[] longTimings = new long[timings.length];
+
+		for (int i = 0; i < timings.length; i++) {
+
+			longTimings[i] = Math.max (0, timings[i]);
+
+		}
+
+		try {
+
+			if (amplitudes != null && amplitudes.length == timings.length && vibrator.hasAmplitudeControl ()) {
+
+				int[] values = new int[amplitudes.length];
+
+				for (int i = 0; i < amplitudes.length; i++) {
+
+					values[i] = Math.max (0, Math.min (255, amplitudes[i]));
+
+				}
+
+				vibrator.vibrate (VibrationEffect.createWaveform (longTimings, values, repeat));
+
+			} else {
+
+				vibrator.vibrate (VibrationEffect.createWaveform (longTimings, repeat));
+
+			}
+
+		} catch (Exception e) {}
+
+	}
+
+
+	public static void vibrateEffect (int effect) {
+
+		if (!hasVibrator ()) return;
+
+		try {
+
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+
+				vibrator.vibrate (VibrationEffect.createPredefined (effect));
+
+			} else {
+
+				int duration = effect == VibrationEffect.EFFECT_HEAVY_CLICK ? 30 : (effect == VibrationEffect.EFFECT_TICK ? 8 : 15);
+				vibrator.vibrate (VibrationEffect.createOneShot (duration, VibrationEffect.DEFAULT_AMPLITUDE));
+
+			}
+
+		} catch (Exception e) {}
+
+	}
+
+
+	public static void cancelVibration () {
+
+		if (vibrator != null) {
+
+			vibrator.cancel ();
+
+		}
+
+	}
+
+
 	public static void postUICallback (final long handle) {
 
 		Extension.callbackHandler.post (new Runnable () {
