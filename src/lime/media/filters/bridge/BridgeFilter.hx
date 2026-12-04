@@ -28,6 +28,10 @@ class BridgeFilter implements AudioFilter
 	**/
 	@:noCompletion private static inline final FRAME_COUNT:Int = 512;
 
+	public var processor(get, set):BridgeFilterProcessor;
+
+	public var running(get, never):Bool;
+
 	#if lime_miniaudio
 	/**
 		The node that receives audio from the previous filter or the sound.
@@ -150,6 +154,33 @@ class BridgeFilter implements AudioFilter
 	#end
 
 	// Get & Set Methods
+	@:noCompletion private function get_processor():BridgeFilterProcessor
+	{
+		#if lime_miniaudio
+		return __processor;
+		#else
+		return null;
+		#end
+	}
+
+	@:noCompletion private function set_processor(value:BridgeFilterProcessor):BridgeFilterProcessor
+	{
+		#if lime_miniaudio
+		return __processor = value;
+		#else
+		return value;
+		#end
+	}
+
+	@:noCompletion private function get_running():Bool
+	{
+		#if lime_miniaudio
+		return __running != null && __running.load();
+		#else
+		return false;
+		#end
+	}
+
 	#if lime_miniaudio
 	@:noCompletion private function get_inputNode():MANode
 	{

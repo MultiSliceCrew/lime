@@ -14,6 +14,8 @@ class ChainFilter implements AudioFilter
 	**/
 	public var filters(default, null):Array<AudioFilter> = [];
 
+	public var length(get, never):Int;
+
 	#if lime_miniaudio
 	/**
 		The node that receives audio from the previous filter or the sound.
@@ -63,6 +65,39 @@ class ChainFilter implements AudioFilter
 		return filter;
 	}
 
+	public function addAll(filters:Array<AudioFilter>):Int
+	{
+		var count:Int = 0;
+
+		if (filters != null)
+		{
+			for (filter in filters)
+			{
+				if (add(filter) != null)
+				{
+					count++;
+				}
+			}
+		}
+
+		return count;
+	}
+
+	public function get(index:Int):AudioFilter
+	{
+		return index >= 0 && index < filters.length ? filters[index] : null;
+	}
+
+	public function indexOf(filter:AudioFilter):Int
+	{
+		return filters.indexOf(filter);
+	}
+
+	public function contains(filter:AudioFilter):Bool
+	{
+		return filters.contains(filter);
+	}
+
 	/**
 		Releases any resources used by this `ChainFilter` and every filter in it.
 	**/
@@ -77,6 +112,11 @@ class ChainFilter implements AudioFilter
 	}
 
 	// Get & Set Methods
+	@:noCompletion private function get_length():Int
+	{
+		return filters.length;
+	}
+
 	#if lime_miniaudio
 	@:noCompletion private function get_inputNode():MANode
 	{
