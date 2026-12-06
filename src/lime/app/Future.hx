@@ -301,6 +301,126 @@ import lime.utils.Log;
 		}
 	}
 
+		public function map<U>(transform:T->U):Future<U>
+	{
+		var promise:Promise<U> = new Promise<U>();
+		onComplete(function(value)
+		{
+			try
+			{
+				promise.complete(transform(value));
+			}
+			catch (e:Dynamic)
+			{
+				promise.error(e);
+			}
+		});
+		onError(promise.error);
+		onProgress(promise.progress);
+		return promise.future;
+	}
+
+	public function recover(handler:Dynamic->T):Future<T>
+	{
+		var promise:Promise<T> = new Promise<T>();
+		onComplete(promise.complete);
+		onError(function(error)
+		{
+			try
+			{
+				promise.complete(handler(error));
+			}
+			catch (e:Dynamic)
+			{
+				promise.error(e);
+			}
+		});
+		onProgress(promise.progress);
+		return promise.future;
+	}
+
+	public function timeout(seconds:Float, ?error:Dynamic):Future<T>
+	{
+		if (isComplete || isError || seconds <= 0) return this;
+		var promise:Promise<T> = new Promise<T>();
+		var timer:haxe.Timer = haxe.Timer.delay(function()
+		{
+			promise.error(error != null ? error : 'Timed out after ${seconds}s');
+		}, Std.int(seconds * 1000));
+		onComplete(function(value)
+		{
+			timer.stop();
+			promise.complete(value);
+		});
+		onError(function(e)
+		{
+			timer.stop();
+			promise.error(e);
+		});
+		onProgress(promise.progress);
+		return promise.future;
+	}
+
+	public function always(listener:Void->Void):Future<T>
+	{
+		onComplete(function(_) listener());
+		onError(function(_) listener());
+		return this;
+	}
+
+	public static function delay(seconds:Float):Future<Bool>
+	{
+		var promise:Promise<Bool> = new Promise<Bool>();
+		if (seconds <= 0)
+		{
+			promise.complete(true);
+			return promise.future;
+		}
+		haxe.Timer.delay(function() promise.complete(true), Std.int(seconds * 1000));
+		return promise.future;
+	}
+
+	public static function retry<T>(factory:Void->Future<T>, attempts:Int = 3, delaySeconds:Float = 0.5, backoff:Float = 2, ?shouldRetry:Dynamic->Bool):Future<T>
+	{
+		var promise:Promise<T> = new Promise<T>();
+		var attempt:Int = 0;
+		var wait:Float = delaySeconds;
+		function run():Void
+		{
+			attempt++;
+			var future:Null<Future<T>> = null;
+			try
+			{
+				future = factory();
+			}
+			catch (e:Dynamic)
+			{
+				future = cast withError(e);
+			}
+			if (future == null)
+			{
+				promise.error("Retry factory returned null");
+				return;
+			}
+			future.onComplete(promise.complete);
+			future.onProgress(promise.progress);
+			future.onError(function(error)
+			{
+				if (attempt >= attempts || (shouldRetry != null && !shouldRetry(error)))
+				{
+					promise.error(error);
+					return;
+				}
+				var next:Float = wait;
+				wait *= backoff;
+				if (next <= 0) run();
+				else haxe.Timer.delay(run, Std.int(next * 1000));
+			});
+		}
+		run();
+		return promise.future;
+	}
+
 	/**
 		Creates a `Future` instance which has finished with an error value
 		@param	error	The error value to set
