@@ -52,19 +52,37 @@ class AssetBundle
 	**/
 	public static function loadFromBytes(bytes:Bytes):Future<AssetBundle>
 	{
+		#if (js && html5)
 		try
 		{
-			return Future.withValue(__extractBundle(new BytesInput(bytes)));
+			return Future.withValue(fromBytes(bytes));
 		}
 		catch (e:Dynamic)
 		{
 			return cast Future.withError("Not a zip file: " + Std.string(e));
 		}
+		#else
+		return Future.ofWork(function():AssetBundle
+		{
+			try
+			{
+				return fromBytes(bytes);
+			}
+			catch (e:Dynamic)
+			{
+				throw "Not a zip file: " + Std.string(e);
+			}
+		});
+		#end
 	}
 
 	public static function loadFromFile(path:String):Future<AssetBundle>
 	{
+		#if (js && html5)
 		return LimeBytes.loadFromFile(path).then(loadFromBytes);
+		#else
+		return Future.ofWork(fromFile.bind(path));
+		#end
 	}
 
 	@:noCompletion private static function __extractBundle(input:Input):AssetBundle

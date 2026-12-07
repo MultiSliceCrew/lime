@@ -1483,6 +1483,11 @@ class HTML5Window
 		menus.popup(menu, left + x * scaleX, top + y * scaleY);
 	}
 
+	public function readPixelsAsync(rect:Rectangle, callback:Image->Void):Void
+	{
+		callback(readPixels(rect));
+	}
+
 	public function readPixels(rect:Rectangle):Image
 	{
 		if (canvas != null)
