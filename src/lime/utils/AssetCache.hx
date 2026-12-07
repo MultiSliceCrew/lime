@@ -12,6 +12,8 @@ class AssetCache
 	public var image:IMap<String, Image>;
 	public var font:IMap<String, Dynamic /*Font*/>;
 	public var version:Int;
+	public var imageBudget(default, null):Float = 0;
+	public var audioBudget(default, null):Float = 0;
 
 	public function new()
 	{
@@ -26,6 +28,59 @@ class AssetCache
 		#else
 		version = lime._internal.macros.AssetsMacro.cacheVersion();
 		#end
+	}
+
+	public function setBudget(imageBytes:Float, audioBytes:Float = 0):Void
+	{
+		imageBudget = imageBytes;
+		audioBudget = audioBytes;
+		var oldImages = image;
+		var oldAudio = audio;
+		image = makeImageMap();
+		audio = makeAudioMap();
+		for (key => value in oldImages)
+			image.set(key, value);
+		for (key => value in oldAudio)
+			audio.set(key, value);
+	}
+
+	public static function imageCost(value:Image):Float
+	{
+		return value == null ? 0 : value.width * value.height * 4;
+	}
+
+	public static function audioCost(value:AudioBuffer):Float
+	{
+		return value == null || value.data == null ? 0 : value.data.byteLength;
+	}
+
+	function makeImageMap():IMap<String, Image>
+	{
+		return imageBudget > 0 ? new LRUCache<Image>(imageBudget, 0, imageCost) : new Map<String, Image>();
+	}
+
+	function makeAudioMap():IMap<String, AudioBuffer>
+	{
+		return audioBudget > 0 ? new LRUCache<AudioBuffer>(audioBudget, 0, audioCost) : new Map<String, AudioBuffer>();
+	}
+
+	public function usage():{images:Int, imageBytes:Float, sounds:Int, soundBytes:Float}
+	{
+		var images:Int = 0;
+		var imageBytes:Float = 0;
+		for (value in image)
+		{
+			images++;
+			imageBytes += imageCost(value);
+		}
+		var sounds:Int = 0;
+		var soundBytes:Float = 0;
+		for (value in audio)
+		{
+			sounds++;
+			soundBytes += audioCost(value);
+		}
+		return {images: images, imageBytes: imageBytes, sounds: sounds, soundBytes: soundBytes};
 	}
 
 	public function exists(id:String, ?type:AssetType):Bool
@@ -79,9 +134,9 @@ class AssetCache
 	{
 		if (prefix == null)
 		{
-			audio = new Map<String, AudioBuffer>();
+			audio = makeAudioMap();
 			font = new Map<String, Dynamic /*Font*/>();
-			image = new Map<String, Image>();
+			image = makeImageMap();
 		}
 		else
 		{
