@@ -104,25 +104,25 @@ namespace lime
 
 	void Gamepad::RumbleTriggers(int id, double leftRumble, double rightRumble, int duration)
 	{
-		auto it = gameControllers.find(id);
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
 
-		if (it == gameControllers.end())
+		if (!gameController)
 			return;
 
 		leftRumble = (leftRumble < 0.0) ? 0.0 : (leftRumble > 1.0) ? 1.0 : leftRumble;
 		rightRumble = (rightRumble < 0.0) ? 0.0 : (rightRumble > 1.0) ? 1.0 : rightRumble;
 
-		SDL_RumbleGamepadTriggers(it->second, static_cast<Uint16>(leftRumble * 0xFFFF), static_cast<Uint16>(rightRumble * 0xFFFF), duration);
+		SDL_RumbleGamepadTriggers(gameController, static_cast<Uint16>(leftRumble * 0xFFFF), static_cast<Uint16>(rightRumble * 0xFFFF), duration);
 	}
 
 	int Gamepad::GetCapabilities(int id)
 	{
-		auto it = gameControllers.find(id);
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
 
-		if (it == gameControllers.end())
+		if (!gameController)
 			return 0;
 
-		SDL_PropertiesID props = SDL_GetGamepadProperties(it->second);
+		SDL_PropertiesID props = SDL_GetGamepadProperties(gameController);
 
 		if (props == 0)
 			return 0;
