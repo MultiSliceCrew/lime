@@ -22,6 +22,8 @@ import lime.tools.Platform;
 import lime.tools.PlatformTarget;
 import lime.tools.ProjectXMLParser;
 import lime.tools.WindowData;
+import lime.tools.ProjectHelper;
+import utils.BuildEnvironment;
 
 import sys.FileSystem;
 import sys.io.File;
@@ -1728,7 +1730,6 @@ class CommandLineTools
 		}
 
 		MapTools.copyKeysDynamic(userDefines, project.haxedefs);
-		ProjectHelper.keepWindowScaleForOlderOpenFL(project);
 
 		getBuildNumber(project, (project.command == "build" || project.command == "test"));
 

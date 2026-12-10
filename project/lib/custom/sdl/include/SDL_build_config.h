@@ -419,7 +419,9 @@
  * @brief SDL subsystems that are disabled in this build configuration.
  * @{
  */
-#define SDL_AUDIO_DISABLED 1  /**< Audio subsystem is disabled */
+#ifndef LIME_MINIAUDIO_WITH_SDL3
+#define SDL_AUDIO_DISABLED 1 /**< Audio subsystem is disabled */
+#endif
 #define SDL_CAMERA_DISABLED 1 /**< Camera subsystem is disabled */
 #define SDL_GPU_DISABLED 1	  /**< GPU/Graphics subsystem is disabled */
 #define SDL_RENDER_DISABLED 1 /**< Render subsystem is disabled */
@@ -449,6 +451,10 @@
  * @brief Drivers and subsystems enabled for Windows platforms.
  * @{
  */
+#ifdef LIME_MINIAUDIO_WITH_SDL3
+#define SDL_AUDIO_DRIVER_WASAPI 1 /**< WASAPI (modern low-latency) audio driver */
+#define SDL_AUDIO_DRIVER_DSOUND 1 /**< DirectSound legacy audio driver */
+#endif
 #define SDL_CAMERA_DRIVER_MEDIAFOUNDATION 1 /**< Media Foundation camera driver */
 #define SDL_FILESYSTEM_WINDOWS 1			/**< Windows filesystem operations */
 #define SDL_HAPTIC_DINPUT 1					/**< DirectInput haptic (force feedback) support */
@@ -471,6 +477,9 @@
  * @brief Drivers and subsystems enabled for macOS platforms.
  * @{
  */
+#ifdef LIME_MINIAUDIO_WITH_SDL3
+#define SDL_AUDIO_DRIVER_COREAUDIO 1 /**< Core Audio sound system driver */
+#endif
 #define SDL_CAMERA_DRIVER_COREMEDIA 1 /**< Core Media camera driver */
 #define SDL_FILESYSTEM_COCOA 1		  /**< Cocoa filesystem operations */
 #define SDL_HAPTIC_IOKIT 1			  /**< IOKit haptic (force feedback) support */
@@ -479,7 +488,7 @@
 #define SDL_POWER_MACOSX 1			  /**< macOS power management */
 #define SDL_SENSOR_DUMMY 1			  /**< Dummy sensor driver (no native support) */
 #define SDL_VIDEO_DRIVER_COCOA 1	  /**< Cocoa video driver */
-#define SDL_VIDEO_METAL 1          /**< Metal support */
+#define SDL_VIDEO_METAL 1			  /**< Metal support */
 #define SDL_VIDEO_OPENGL 1			  /**< OpenGL support */
 #define SDL_VIDEO_OPENGL_CGL 1		  /**< Core Graphics Layer (CGL) OpenGL support */
 /** @} */
@@ -491,6 +500,10 @@
  * @brief Drivers and subsystems enabled for iOS, tvOS, and visionOS platforms.
  * @{
  */
+#ifdef LIME_MINIAUDIO_WITH_SDL3
+#define SDL_AUDIO_DRIVER_COREAUDIO 1 /**< Core Audio sound system driver */
+#endif
+
 #if !defined(SDL_PLATFORM_TVOS) && !defined(SDL_PLATFORM_VISIONOS)
 #define SDL_CAMERA_DRIVER_COREMEDIA 1 /**< Core Media camera driver (not on tvOS/visionOS) */
 #endif
@@ -520,6 +533,10 @@
  * @brief Drivers and subsystems enabled for Android platforms.
  * @{
  */
+#ifdef LIME_MINIAUDIO_WITH_SDL3
+#define SDL_AUDIO_DRIVER_OPENSLES 1 /**< OpenSL ES audio driver */
+#define SDL_AUDIO_DRIVER_AAUDIO 1	/**< AAudio low-latency audio driver (Android 8.0+) */
+#endif
 #define SDL_CAMERA_DRIVER_ANDROID 1 /**< Android camera driver */
 #define SDL_FILESYSTEM_ANDROID 1	/**< Android filesystem operations */
 #define SDL_HAPTIC_ANDROID 1		/**< Android haptic (vibration) support */
@@ -539,6 +556,14 @@
  * @brief Drivers and subsystems enabled for Linux platforms.
  * @{
  */
+#ifdef LIME_MINIAUDIO_WITH_SDL3
+#define SDL_AUDIO_DRIVER_ALSA 1									 /**< ALSA (Advanced Linux Sound Architecture) audio driver */
+#define SDL_AUDIO_DRIVER_ALSA_DYNAMIC "libasound.so.2"			 /**< Dynamically loaded ALSA shared library */
+#define SDL_AUDIO_DRIVER_PIPEWIRE 1								 /**< PipeWire (modern multimedia server for audio/video on Linux) */
+#define SDL_AUDIO_DRIVER_PIPEWIRE_DYNAMIC "libpipewire-0.3.so.0" /**< Dynamically loaded PipeWire client library */
+#define SDL_AUDIO_DRIVER_PULSEAUDIO 1							 /**< PulseAudio sound server audio driver */
+#define SDL_AUDIO_DRIVER_PULSEAUDIO_DYNAMIC "libpulse.so.0"		 /**< Dynamically loaded PulseAudio shared library */
+#endif
 #define SDL_CAMERA_DRIVER_V4L2 1										 /**< Video4Linux2 camera driver */
 #define SDL_FILESYSTEM_UNIX 1											 /**< Unix filesystem operations */
 #define SDL_HAPTIC_LINUX 1												 /**< Linux haptic (force feedback) support */
@@ -561,34 +586,34 @@
 #define SDL_LIBDECOR_VERSION_MAJOR 0
 #define SDL_LIBDECOR_VERSION_MINOR 2
 #define SDL_LIBDECOR_VERSION_PATCH 5
-#define SDL_VIDEO_DRIVER_WAYLAND_DYNAMIC_XKBCOMMON "libxkbcommon.so.0"	 /**< Wayland keymap library */
+#define SDL_VIDEO_DRIVER_WAYLAND_DYNAMIC_XKBCOMMON "libxkbcommon.so.0" /**< Wayland keymap library */
 
 /**
  * @name X11 Video Driver
  * @brief X Window System video driver with extensions.
  * @{
  */
-#define SDL_VIDEO_DRIVER_X11 1											 /**< X11 video driver */
-#define SDL_VIDEO_DRIVER_X11_DYNAMIC "libX11.so.6"						 /**< Dynamic libX11 loading */
-#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XCURSOR "libXcursor.so.1"			 /**< Dynamic Xcursor loading */
-#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XEXT "libXext.so.6"				 /**< Dynamic Xext loading */
-#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XFIXES "libXfixes.so.3"			 /**< Dynamic Xfixes loading */
-#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XINPUT2 "libXi.so.6"				 /**< Dynamic XInput2 loading */
-#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XRANDR "libXrandr.so.2"			 /**< Dynamic XRandR loading */
-#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XSS "libXss.so.1"					 /**< Dynamic Xss loading */
-#define SDL_VIDEO_DRIVER_X11_HAS_XKBLIB 1								 /**< XKB library support */
-#define SDL_VIDEO_DRIVER_X11_SUPPORTS_GENERIC_EVENTS 1					 /**< Generic event support */
-#define SDL_VIDEO_DRIVER_X11_XCURSOR 1									 /**< Xcursor extension support */
-#define SDL_VIDEO_DRIVER_X11_XDBE 1										 /**< Double buffer extension support */
-#define SDL_VIDEO_DRIVER_X11_XFIXES 1									 /**< Xfixes extension support */
-#define SDL_VIDEO_DRIVER_X11_XINPUT2 1									 /**< XInput2 extension support */
-#define SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_GESTURE 1					 /**< XInput2 gesture support */
-#define SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_MULTITOUCH 1				 /**< XInput2 multitouch support */
-#define SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_SCROLLINFO 1				 /**< XInput2 scroll info support */
-#define SDL_VIDEO_DRIVER_X11_XRANDR 1									 /**< XRandR extension support */
-#define SDL_VIDEO_DRIVER_X11_XSCRNSAVER 1								 /**< Screen saver extension support */
-#define SDL_VIDEO_DRIVER_X11_XSHAPE 1									 /**< Shape extension support */
-#define SDL_VIDEO_DRIVER_X11_XSYNC 1									 /**< Sync extension support */
+#define SDL_VIDEO_DRIVER_X11 1										   /**< X11 video driver */
+#define SDL_VIDEO_DRIVER_X11_DYNAMIC "libX11.so.6"					   /**< Dynamic libX11 loading */
+#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XCURSOR "libXcursor.so.1"		   /**< Dynamic Xcursor loading */
+#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XEXT "libXext.so.6"			   /**< Dynamic Xext loading */
+#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XFIXES "libXfixes.so.3"		   /**< Dynamic Xfixes loading */
+#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XINPUT2 "libXi.so.6"			   /**< Dynamic XInput2 loading */
+#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XRANDR "libXrandr.so.2"		   /**< Dynamic XRandR loading */
+#define SDL_VIDEO_DRIVER_X11_DYNAMIC_XSS "libXss.so.1"				   /**< Dynamic Xss loading */
+#define SDL_VIDEO_DRIVER_X11_HAS_XKBLIB 1							   /**< XKB library support */
+#define SDL_VIDEO_DRIVER_X11_SUPPORTS_GENERIC_EVENTS 1				   /**< Generic event support */
+#define SDL_VIDEO_DRIVER_X11_XCURSOR 1								   /**< Xcursor extension support */
+#define SDL_VIDEO_DRIVER_X11_XDBE 1									   /**< Double buffer extension support */
+#define SDL_VIDEO_DRIVER_X11_XFIXES 1								   /**< Xfixes extension support */
+#define SDL_VIDEO_DRIVER_X11_XINPUT2 1								   /**< XInput2 extension support */
+#define SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_GESTURE 1				   /**< XInput2 gesture support */
+#define SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_MULTITOUCH 1			   /**< XInput2 multitouch support */
+#define SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_SCROLLINFO 1			   /**< XInput2 scroll info support */
+#define SDL_VIDEO_DRIVER_X11_XRANDR 1								   /**< XRandR extension support */
+#define SDL_VIDEO_DRIVER_X11_XSCRNSAVER 1							   /**< Screen saver extension support */
+#define SDL_VIDEO_DRIVER_X11_XSHAPE 1								   /**< Shape extension support */
+#define SDL_VIDEO_DRIVER_X11_XSYNC 1								   /**< Sync extension support */
 /** @} */
 
 /**
@@ -596,10 +621,10 @@
  * @brief OpenGL rendering contexts on Linux.
  * @{
  */
-#define SDL_VIDEO_OPENGL 1												 /**< OpenGL support */
-#define SDL_VIDEO_OPENGL_EGL 1											 /**< EGL support */
-#define SDL_VIDEO_OPENGL_ES2 1											 /**< OpenGL ES 2.0 support */
-#define SDL_VIDEO_OPENGL_GLX 1											 /**< GLX (OpenGL Extension to X) support */
+#define SDL_VIDEO_OPENGL 1											   /**< OpenGL support */
+#define SDL_VIDEO_OPENGL_EGL 1										   /**< EGL support */
+#define SDL_VIDEO_OPENGL_ES2 1										   /**< OpenGL ES 2.0 support */
+#define SDL_VIDEO_OPENGL_GLX 1										   /**< GLX (OpenGL Extension to X) support */
 /** @} */
 
 #endif

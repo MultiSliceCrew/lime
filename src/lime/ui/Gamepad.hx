@@ -62,36 +62,69 @@ class Gamepad
 		return null;
 	}
 
-	public function rumble(lowFrequencyRumble:Float, highFrequencyRumble:Float, duration:Int):Void
+	public function hasRumble():Bool
 	{
 		#if (lime_cffi && !macro)
-		NativeCFFI.lime_gamepad_rumble(this.id, lowFrequencyRumble, highFrequencyRumble, duration);
+		return NativeCFFI.lime_gamepad_has_rumble(this.id);
+		#else
+		return false;
 		#end
 	}
 
-	public function setLED(red:Int, green:Int, blue:Int):Void
+	public function rumble(lowFrequencyRumble:Float, highFrequencyRumble:Float, duration:Int):Bool
 	{
 		#if (lime_cffi && !macro)
-		NativeCFFI.lime_gamepad_set_led(this.id, red, green, blue);
+		return NativeCFFI.lime_gamepad_rumble(this.id, lowFrequencyRumble, highFrequencyRumble, duration);
+		#else
+		return false;
 		#end
 	}
 
-	public var hasRumble(get, never):Bool;
-	public var hasTriggerRumble(get, never):Bool;
-	public var hasLED(get, never):Bool;
-	public var hasPlayerLED(get, never):Bool;
-
-	public function rumbleTriggers(leftRumble:Float, rightRumble:Float, duration:Int):Void
+	public function hasRumbleTriggers():Bool
 	{
 		#if (lime_cffi && !macro)
-		NativeCFFI.lime_gamepad_rumble_triggers(this.id, leftRumble, rightRumble, duration);
+		return NativeCFFI.lime_gamepad_has_rumble_triggers(this.id);
+		#else
+		return false;
 		#end
+	}
+
+	public function rumbleTriggers(lowFrequencyRumble:Float, highFrequencyRumble:Float, duration:Int):Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_gamepad_rumble_triggers(this.id, lowFrequencyRumble, highFrequencyRumble, duration);
+		#else
+		return false;
+		#end
+	}
+
+	public function hasLED():Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_gamepad_has_led(this.id);
+		#else
+		return false;
+		#end
+	}
+
+	public function setLED(red:Int, green:Int, blue:Int):Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_gamepad_set_led(this.id, red, green, blue);
+		#else
+		return false;
+		#end
+	}
+
+	public function hasPlayerLED():Bool
+	{
+		return (getCapabilities() & 16) != 0;
 	}
 
 	public function stopRumble():Void
 	{
 		rumble(0, 0, 0);
-		if (hasTriggerRumble)
+		if (hasRumbleTriggers())
 			rumbleTriggers(0, 0, 0);
 	}
 
@@ -102,26 +135,6 @@ class Gamepad
 		#else
 		return 0;
 		#end
-	}
-
-	@:noCompletion private function get_hasRumble():Bool
-	{
-		return (getCapabilities() & 1) != 0;
-	}
-
-	@:noCompletion private function get_hasTriggerRumble():Bool
-	{
-		return (getCapabilities() & 2) != 0;
-	}
-
-	@:noCompletion private function get_hasLED():Bool
-	{
-		return (getCapabilities() & (4 | 8)) != 0;
-	}
-
-	@:noCompletion private function get_hasPlayerLED():Bool
-	{
-		return (getCapabilities() & 16) != 0;
 	}
 
 	@:noCompletion private static function __connect(id:Int):Void

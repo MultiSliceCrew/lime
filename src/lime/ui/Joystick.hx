@@ -46,17 +46,57 @@ class Joystick
 		return null;
 	}
 
-	public function rumble(lowFrequencyRumble:Float, highFrequencyRumble:Float, duration:Int):Void
+	public function hasRumble():Bool
 	{
 		#if (lime_cffi && !macro)
-		NativeCFFI.lime_joystick_rumble(this.id, lowFrequencyRumble, highFrequencyRumble, duration);
+		return NativeCFFI.lime_joystick_has_rumble(this.id);
+		#else
+		return false;
 		#end
 	}
 
-	public function setLED(red:Int, green:Int, blue:Int):Void
+	public function rumble(lowFrequencyRumble:Float, highFrequencyRumble:Float, duration:Int):Bool
 	{
 		#if (lime_cffi && !macro)
-		NativeCFFI.lime_joystick_set_led(this.id, red, green, blue);
+		return NativeCFFI.lime_joystick_rumble(this.id, lowFrequencyRumble, highFrequencyRumble, duration);
+		#else
+		return false;
+		#end
+	}
+
+	public function hasRumbleTriggers():Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_joystick_has_rumble_triggers(this.id);
+		#else
+		return false;
+		#end
+	}
+
+	public function rumbleTriggers(lowFrequencyRumble:Float, highFrequencyRumble:Float, duration:Int):Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_joystick_rumble_triggers(this.id, lowFrequencyRumble, highFrequencyRumble, duration);
+		#else
+		return false;
+		#end
+	}
+
+	public function hasLED():Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_joystick_has_led(this.id);
+		#else
+		return false;
+		#end
+	}
+
+	public function setLED(red:Int, green:Int, blue:Int):Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_joystick_set_led(this.id, red, green, blue);
+		#else
+		return false;
 		#end
 	}
 

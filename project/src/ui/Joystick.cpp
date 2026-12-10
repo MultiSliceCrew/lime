@@ -98,31 +98,76 @@ namespace lime
 		return SDL_GetNumJoystickHats(joystick);
 	}
 
-	void Joystick::Rumble(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	bool Joystick::HasRumble(int id)
 	{
 		SDL_Joystick *joystick = SDL_GetJoystickFromID(id);
 
 		if (!joystick)
-			return;
+			return false;
+
+		return SDL_GetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, false);
+	}
+
+	bool Joystick::Rumble(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	{
+		SDL_Joystick *joystick = SDL_GetJoystickFromID(id);
+
+		if (!joystick)
+			return false;
 
 		lowFrequencyRumble = (lowFrequencyRumble < 0.0) ? 0.0 : (lowFrequencyRumble > 1.0) ? 1.0 : lowFrequencyRumble;
 		highFrequencyRumble = (highFrequencyRumble < 0.0) ? 0.0 : (highFrequencyRumble > 1.0) ? 1.0 : highFrequencyRumble;
 
-		SDL_RumbleJoystick(joystick, static_cast<Uint16>(lowFrequencyRumble * 0xFFFF), static_cast<Uint16>(highFrequencyRumble * 0xFFFF), duration);
+		return SDL_RumbleJoystick(joystick, static_cast<Uint16>(lowFrequencyRumble * 0xFFFF), static_cast<Uint16>(highFrequencyRumble * 0xFFFF), duration);
 	}
 
-	void Joystick::SetLED(int id, int red, int green, int blue)
+	bool Joystick::HasRumbleTriggers(int id)
 	{
 		SDL_Joystick *joystick = SDL_GetJoystickFromID(id);
 
 		if (!joystick)
-			return;
+			return false;
+
+		return SDL_GetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_TRIGGER_RUMBLE_BOOLEAN, false);
+	}
+
+	bool Joystick::RumbleTriggers(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	{
+		SDL_Joystick *joystick = SDL_GetJoystickFromID(id);
+
+		if (!joystick)
+			return false;
+
+		lowFrequencyRumble = (lowFrequencyRumble < 0.0) ? 0.0 : (lowFrequencyRumble > 1.0) ? 1.0 : lowFrequencyRumble;
+		highFrequencyRumble = (highFrequencyRumble < 0.0) ? 0.0 : (highFrequencyRumble > 1.0) ? 1.0 : highFrequencyRumble;
+
+		return SDL_RumbleJoystickTriggers(joystick, static_cast<Uint16>(lowFrequencyRumble * 0xFFFF), static_cast<Uint16>(highFrequencyRumble * 0xFFFF), duration);
+	}
+
+	bool Joystick::HasLED(int id)
+	{
+		SDL_Joystick *joystick = SDL_GetJoystickFromID(id);
+
+		if (!joystick)
+			return false;
+
+		SDL_PropertiesID props = SDL_GetJoystickProperties(joystick);
+
+		return SDL_GetBooleanProperty(props, SDL_PROP_JOYSTICK_CAP_RGB_LED_BOOLEAN, false) || SDL_GetBooleanProperty(props, SDL_PROP_JOYSTICK_CAP_MONO_LED_BOOLEAN, false);
+	}
+
+	bool Joystick::SetLED(int id, int red, int green, int blue)
+	{
+		SDL_Joystick *joystick = SDL_GetJoystickFromID(id);
+
+		if (!joystick)
+			return false;
 
 		red = (red < 0) ? 0 : (red > 255) ? 255 : red;
 		green = (green < 0) ? 0 : (green > 255) ? 255 : green;
 		blue = (blue < 0) ? 0 : (blue > 255) ? 255 : blue;
 
-		SDL_SetJoystickLED(joystick, red, green, blue);
+		return SDL_SetJoystickLED(joystick, red, green, blue);
 	}
 
 } // namespace lime
