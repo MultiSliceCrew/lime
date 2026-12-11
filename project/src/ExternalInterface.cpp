@@ -679,6 +679,11 @@ namespace lime
 		return Gamepad::HasMonoLED(id);
 	}
 
+	bool lime_gamepad_has_led(int id)
+	{
+		return Gamepad::HasRGBLED(id) || Gamepad::HasMonoLED(id);
+	}
+
 	bool lime_gamepad_set_led(int id, int red, int green, int blue)
 	{
 		return Gamepad::SetLED(id, red, green, blue);
@@ -853,6 +858,11 @@ namespace lime
 	bool lime_joystick_has_mono_led(int id)
 	{
 		return Joystick::HasMonoLED(id);
+	}
+
+	bool lime_joystick_has_led(int id)
+	{
+		return Joystick::HasRGBLED(id) || Joystick::HasMonoLED(id);
 	}
 
 	bool lime_joystick_set_led(int id, int red, int green, int blue)
@@ -2089,6 +2099,7 @@ namespace lime
 	DEFINE_PRIME4(lime_gamepad_rumble_triggers);
 	DEFINE_PRIME1(lime_gamepad_has_rgb_led);
 	DEFINE_PRIME1(lime_gamepad_has_mono_led);
+	DEFINE_PRIME1(lime_gamepad_has_led);
 	DEFINE_PRIME4(lime_gamepad_set_led);
 	DEFINE_PRIME1(lime_gamepad_get_capabilities);
 	DEFINE_PRIME2(lime_gzip_compress);
@@ -2110,6 +2121,7 @@ namespace lime
 	DEFINE_PRIME4(lime_joystick_rumble_triggers);
 	DEFINE_PRIME1(lime_joystick_has_rgb_led);
 	DEFINE_PRIME1(lime_joystick_has_mono_led);
+	DEFINE_PRIME1(lime_joystick_has_led);
 	DEFINE_PRIME4(lime_joystick_set_led);
 	DEFINE_PRIME1(lime_key_code_from_scan_code);
 	DEFINE_PRIME1(lime_key_code_to_scan_code);
