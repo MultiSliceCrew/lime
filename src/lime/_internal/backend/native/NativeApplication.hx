@@ -557,6 +557,7 @@ class NativeApplication
 				}
 
 				currentTouches.set(touch.id, touch);
+				@:privateAccess Touch.__began(touch);
 
 				Touch.onStart.dispatch(touch);
 
@@ -572,6 +573,7 @@ class NativeApplication
 					touch.pressure = touchEventInfo.pressure;
 					touch.timestamp = timestamp;
 
+					@:privateAccess Touch.__ended();
 					Touch.onEnd.dispatch(touch);
 
 					currentTouches.remove(touchEventInfo.id);

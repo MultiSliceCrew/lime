@@ -45,6 +45,52 @@ class Touch
 	public var y:Float;
 	public var timestamp:Int64;
 
+	/**
+		Where and when this touch started. `x`, `y` and `timestamp` follow the finger, these stay at the first contact.
+	**/
+	public var startX:Float = 0;
+
+	public var startY:Float = 0;
+
+	public var startTimestamp:Int64 = 0;
+
+	/**
+		Milliseconds since this touch started, from the event timestamps.
+	**/
+	public var duration(get, never):Float;
+
+	/**
+		How many fingers are down right now.
+	**/
+	public static var activeCount(default, null):Int = 0;
+
+	/**
+		The most fingers that were down at once since the app started.
+	**/
+	public static var peakCount(default, null):Int = 0;
+
+	@:noCompletion private static function __began(touch:Touch):Void
+	{
+		touch.startX = touch.x;
+		touch.startY = touch.y;
+		touch.startTimestamp = touch.timestamp;
+		activeCount++;
+		if (activeCount > peakCount) peakCount = activeCount;
+	}
+
+	@:noCompletion private static function __ended():Void
+	{
+		if (activeCount > 0) activeCount--;
+	}
+
+	@:noCompletion private inline function get_duration():Float
+	{
+		final difference:Int64 = timestamp - startTimestamp;
+		var low:Float = difference.low;
+		if (low < 0) low += 4294967296.0;
+		return (difference.high * 4294967296.0 + low) / 1000000;
+	}
+
 	public function new(x:Float, y:Float, id:Int, dx:Float, dy:Float, pressure:Float, device:Int, ?timestamp:Int64)
 	{
 		this.x = x;
