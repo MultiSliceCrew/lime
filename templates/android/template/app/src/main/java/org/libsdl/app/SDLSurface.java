@@ -302,6 +302,13 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         int i = 0;
         float x,y,p;
 
+        if (action == MotionEvent.ACTION_DOWN && Build.VERSION.SDK_INT >= 21) {
+            try {
+                v.requestUnbufferedDispatch(event);
+            } catch (Exception ignored) {
+            }
+        }
+
         if (action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_POINTER_DOWN)
             i = event.getActionIndex();
 
