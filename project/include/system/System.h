@@ -38,6 +38,7 @@ namespace lime
 		static int GetTheme();
 
 		static value GetPowerInfo();
+		static value GetCPUInfo();
 
 		static void OpenFile(const char *path);
 		static void OpenURL(const char *url, const char *target);

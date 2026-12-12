@@ -19,6 +19,12 @@
 #include <locale>
 #include <SDL3/SDL.h>
 #include <string>
+#include <vector>
+
+#if defined(__APPLE__)
+#include <sys/types.h>
+#include <sys/sysctl.h>
+#endif
 
 namespace lime
 {
@@ -391,16 +397,81 @@ namespace lime
 	value System::GetPowerInfo()
 	{
 		int percent = 0;
+		int seconds = -1;
 
-		SDL_PowerState state = SDL_GetPowerInfo(NULL, &percent);
+		SDL_PowerState state = SDL_GetPowerInfo(&seconds, &percent);
 
 		value powerInfo = alloc_empty_object();
 
 		alloc_field(powerInfo, val_id("percent"), alloc_int(percent));
+		alloc_field(powerInfo, val_id("seconds"), alloc_int(seconds));
 
 		alloc_field(powerInfo, val_id("state"), alloc_int(state));
 
 		return powerInfo;
+	}
+
+	value System::GetCPUInfo()
+	{
+		std::vector<const char *> features;
+
+		if (SDL_HasAltiVec()) features.push_back("AltiVec");
+		if (SDL_HasMMX()) features.push_back("MMX");
+		if (SDL_HasSSE()) features.push_back("SSE");
+		if (SDL_HasSSE2()) features.push_back("SSE2");
+		if (SDL_HasSSE3()) features.push_back("SSE3");
+		if (SDL_HasSSE41()) features.push_back("SSE4.1");
+		if (SDL_HasSSE42()) features.push_back("SSE4.2");
+		if (SDL_HasAVX()) features.push_back("AVX");
+		if (SDL_HasAVX2()) features.push_back("AVX2");
+		if (SDL_HasAVX512F()) features.push_back("AVX-512F");
+		if (SDL_HasARMSIMD()) features.push_back("ARMSIMD");
+		if (SDL_HasNEON()) features.push_back("NEON");
+		if (SDL_HasLSX()) features.push_back("LSX");
+		if (SDL_HasLASX()) features.push_back("LASX");
+
+		value list = alloc_array((int)features.size());
+
+		for (int i = 0; i < (int)features.size(); i++)
+		{
+			val_array_set_i(list, i, alloc_string(features[i]));
+		}
+
+		value cpuInfo = alloc_empty_object();
+
+		alloc_field(cpuInfo, val_id("cores"), alloc_int(SDL_GetNumLogicalCPUCores()));
+		alloc_field(cpuInfo, val_id("cacheLineSize"), alloc_int(SDL_GetCPUCacheLineSize()));
+		alloc_field(cpuInfo, val_id("ram"), alloc_int(SDL_GetSystemRAM()));
+		alloc_field(cpuInfo, val_id("simdAlignment"), alloc_int((int)SDL_GetSIMDAlignment()));
+		alloc_field(cpuInfo, val_id("features"), list);
+
+#if defined(HX_WINDOWS)
+		char *name = GetWMIValue(_bstr_t(L"SELECT * FROM Win32_Processor"), _bstr_t(L"Name"));
+
+		if (name)
+		{
+			alloc_field(cpuInfo, val_id("name"), alloc_string(name));
+			free(name);
+		}
+
+		char *gpu = GetWMIValue(_bstr_t(L"SELECT * FROM Win32_VideoController"), _bstr_t(L"Name"));
+
+		if (gpu)
+		{
+			alloc_field(cpuInfo, val_id("gpu"), alloc_string(gpu));
+			free(gpu);
+		}
+#elif defined(__APPLE__)
+		char brand[256] = {0};
+		size_t brandSize = sizeof(brand) - 1;
+
+		if (sysctlbyname("machdep.cpu.brand_string", brand, &brandSize, NULL, 0) == 0 && brand[0] != 0)
+		{
+			alloc_field(cpuInfo, val_id("name"), alloc_string(brand));
+		}
+#endif
+
+		return cpuInfo;
 	}
 
 	void System::OpenFile(const char *path)

@@ -1467,6 +1467,11 @@ namespace lime
 		return System::GetPowerInfo();
 	}
 
+	value lime_system_get_cpu_info()
+	{
+		return System::GetCPUInfo();
+	}
+
 	int lime_system_get_windows_console_mode(int handleType)
 	{
 #if defined(HX_WINDOWS)
@@ -2184,6 +2189,7 @@ namespace lime
 	DEFINE_PRIME0(lime_system_get_timer);
 	DEFINE_PRIME0(lime_system_get_theme);
 	DEFINE_PRIME0(lime_system_get_power_info);
+	DEFINE_PRIME0(lime_system_get_cpu_info);
 	DEFINE_PRIME1(lime_system_get_windows_console_mode);
 	DEFINE_PRIME1v(lime_system_open_file);
 	DEFINE_PRIME2v(lime_system_open_url);

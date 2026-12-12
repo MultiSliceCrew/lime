@@ -360,6 +360,54 @@ class System
 		#end
 	}
 
+	/**
+		The processor: logical cores, cache line size, system memory in megabytes and the SIMD instruction sets it supports.
+	**/
+	public static function getCPUInfo():CPUInfo
+	{
+		var info:CPUInfo = new CPUInfo();
+		#if (lime_cffi && !macro)
+		var result:Dynamic = NativeCFFI.lime_system_get_cpu_info();
+
+		if (result != null)
+		{
+			info.cores = result.cores;
+			info.cacheLineSize = result.cacheLineSize;
+			info.ram = result.ram;
+			info.simdAlignment = result.simdAlignment;
+			var features:Array<Dynamic> = result.features;
+			if (features != null) info.features = [for (feature in features) Std.string(feature)];
+			if (result.name != null) info.name = StringTools.trim(Std.string(result.name));
+			if (result.gpu != null) info.gpu = StringTools.trim(Std.string(result.gpu));
+		}
+		#if (linux || android)
+		if (info.name.length == 0 && sys.FileSystem.exists("/proc/cpuinfo"))
+		{
+			try
+			{
+				for (line in sys.io.File.getContent("/proc/cpuinfo").split("\n"))
+				{
+					var colon = line.indexOf(":");
+					if (colon < 0) continue;
+					var key = StringTools.trim(line.substr(0, colon)).toLowerCase();
+					if (key == "model name" || key == "hardware")
+					{
+						info.name = StringTools.trim(line.substr(colon + 1));
+						break;
+					}
+				}
+			}
+			catch (e:Dynamic) {}
+		}
+		#end
+		#elseif (js && html5)
+		var navigator:Dynamic = js.Browser.navigator;
+		if (navigator.hardwareConcurrency != null) info.cores = navigator.hardwareConcurrency;
+		if (navigator.deviceMemory != null) info.ram = Std.int(navigator.deviceMemory * 1024);
+		#end
+		return info;
+	}
+
 	public static function getPowerInfo():PowerInfo
 	{
 		#if (lime_cffi && !macro)
@@ -370,6 +418,7 @@ class System
 			var powerInfo:PowerInfo = new PowerInfo();
 			powerInfo.percent = result.percent;
 			powerInfo.state = result.state;
+			if (result.seconds != null) powerInfo.seconds = result.seconds;
 			return powerInfo;
 		}
 		#end
