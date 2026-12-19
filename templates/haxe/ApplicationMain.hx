@@ -41,6 +41,10 @@ class ApplicationMain
 		lime.system.System.setHint("ORIENTATIONS", ::if (WIN_ORIENTATION == "portrait")::"Portrait PortraitUpsideDown"::else::"LandscapeLeft LandscapeRight"::end::);
 		::end::
 
+		#if lime_bgfx_verbose_logging
+		lime.system.System.setHint("LIME_BGFX_VERBOSE_LOGGING", "1");
+		#end
+
 		final appMeta:Map<String, String> = [];
 
 		appMeta.set("build", "::meta.buildNumber::");
@@ -108,6 +112,21 @@ class ApplicationMain
 
 		app.createWindow(attributes);
 		::end::
+
+		#if lime_bgfx
+    final rendererType = lime.graphics.bgfx.BGFX.getRendererType();
+    if (rendererType != OPENGL && rendererType != OPENGLES)
+    {
+      final rendererName = lime.graphics.bgfx.BGFX.getRendererName(rendererType);
+      final path = haxe.io.Path.join([
+        lime.system.System.applicationStorageDirectory,
+        'bgfx-cache',
+        rendererName
+      ]);
+      sys.FileSystem.createDirectory(path);
+      lime.system.System.setHint('LIME_BGFX_CACHE_PATH', path);
+    }
+		#end
 
 		#if !disable_preloader_assets
 		ManifestResources.init(config);

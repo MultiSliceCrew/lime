@@ -179,10 +179,6 @@ namespace lime
 			context = 0;
 		}
 #endif
-
-#ifdef LIME_BGFX
-		BGFXBindings::Shutdown();
-#endif
 	}
 
 	bool Window::CreateRenderer()

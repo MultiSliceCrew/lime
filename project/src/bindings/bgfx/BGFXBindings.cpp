@@ -9,7 +9,9 @@
 #endif
 
 #include <bgfx/bgfx.h>
+#include <bx/file.h>
 #include <bindings/bgfx/BGFXBindings.h>
+#include <cinttypes>
 #include <cstring>
 #include <map>
 #include <set>
@@ -69,6 +71,7 @@ namespace lime
 
 	static std::vector<BGFXScreenShotRequest> s_screenShotRequests;
 	static Mutex s_screenShotRequestsMutex;
+	static bool __initialized = false;
 
 	struct BGFXScreenShotData
 	{
@@ -105,6 +108,16 @@ namespace lime
 		delete screenShotData->request.data;
 		delete screenShotData->request.callback;
 		delete screenShotData;
+	}
+
+	static bool getCacheFilePath(uint64_t id, char *filePath, size_t size)
+	{
+		const char *cachePath = SDL_GetHint("SDL_LIME_BGFX_CACHE_PATH");
+		if (cachePath == NULL || *cachePath == '\0')
+			return false;
+
+		bx::snprintf(filePath, (int32_t)size, "%s/%016" PRIx64, cachePath, id);
+		return true;
 	}
 
 #if defined(LIME_BGFX_PROFILER) && defined(HX_WINDOWS)
@@ -180,11 +193,12 @@ namespace lime
 
 		void traceVargs(const char *_filePath, uint16_t _line, const char *_format, va_list _argList) override
 		{
-#ifdef HXCPP_DEBUG
-			char message[2048];
-			vsnprintf(message, sizeof(message), _format, _argList);
-			SDL_Log("[BGFX] %s", message);
-#endif
+			if (SDL_GetHintBoolean("SDL_LIME_BGFX_VERBOSE_LOGGING", false))
+			{
+				char message[2048];
+				vsnprintf(message, sizeof(message), _format, _argList);
+				SDL_Log("[BGFX] %s", message);
+			}
 		}
 
 #if defined(LIME_BGFX_PROFILER) && defined(HX_WINDOWS)
@@ -198,9 +212,56 @@ namespace lime
 		void profilerBeginLiteral(const char *, uint32_t, const char *, uint16_t) override {}
 		void profilerEnd() override {}
 #endif
-		uint32_t cacheReadSize(uint64_t) override { return 0; }
-		bool cacheRead(uint64_t, void *, uint32_t) override { return false; }
-		void cacheWrite(uint64_t, const void *, uint32_t) override {}
+		uint32_t cacheReadSize(uint64_t _id) override
+		{
+			char filePath[1024];
+			if (!getCacheFilePath(_id, filePath, sizeof(filePath)))
+				return 0;
+
+			bx::FileReader reader;
+			bx::Error err;
+			if (bx::open(&reader, filePath, &err))
+			{
+				uint32_t size = (uint32_t)bx::getSize(&reader);
+				bx::close(&reader);
+				return size;
+			}
+
+			return 0;
+		}
+
+		bool cacheRead(uint64_t _id, void *_data, uint32_t _size) override
+		{
+			char filePath[1024];
+			if (!getCacheFilePath(_id, filePath, sizeof(filePath)))
+				return false;
+
+			bx::FileReader reader;
+			bx::Error err;
+			if (bx::open(&reader, filePath, &err))
+			{
+				uint32_t result = bx::read(&reader, _data, _size, &err);
+				bx::close(&reader);
+				return result == _size;
+			}
+
+			return false;
+		}
+
+		void cacheWrite(uint64_t _id, const void *_data, uint32_t _size) override
+		{
+			char filePath[1024];
+			if (!getCacheFilePath(_id, filePath, sizeof(filePath)))
+				return;
+
+			bx::FileWriter writer;
+			bx::Error err;
+			if (bx::open(&writer, filePath, false, &err))
+			{
+				bx::write(&writer, _data, _size, &err);
+				bx::close(&writer);
+			}
+		}
 
 		void screenShot(const char *_filePath, uint32_t _width, uint32_t _height, uint32_t _pitch, bgfx::TextureFormat::Enum _format, const void *_data, uint32_t _size, bool _yflip) override
 		{
@@ -244,7 +305,7 @@ namespace lime
 	{
 		bgfx::VertexBufferHandle *vbuff = (bgfx::VertexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*vbuff))
+		if (__initialized && bgfx::isValid(*vbuff))
 		{
 			bgfx::destroy(*vbuff);
 		}
@@ -256,7 +317,7 @@ namespace lime
 	{
 		bgfx::IndexBufferHandle *ibuff = (bgfx::IndexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*ibuff))
+		if (__initialized && bgfx::isValid(*ibuff))
 		{
 			bgfx::destroy(*ibuff);
 		}
@@ -268,7 +329,7 @@ namespace lime
 	{
 		bgfx::ShaderHandle *shader = (bgfx::ShaderHandle *)val_data(handle);
 
-		if (bgfx::isValid(*shader))
+		if (__initialized && bgfx::isValid(*shader))
 		{
 			bgfx::destroy(*shader);
 		}
@@ -280,7 +341,7 @@ namespace lime
 	{
 		bgfx::ProgramHandle *program = (bgfx::ProgramHandle *)val_data(handle);
 
-		if (bgfx::isValid(*program))
+		if (__initialized && bgfx::isValid(*program))
 		{
 			bgfx::destroy(*program);
 		}
@@ -292,7 +353,7 @@ namespace lime
 	{
 		bgfx::DynamicVertexBufferHandle *dvbh = (bgfx::DynamicVertexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*dvbh))
+		if (__initialized && bgfx::isValid(*dvbh))
 		{
 			bgfx::destroy(*dvbh);
 		}
@@ -304,7 +365,7 @@ namespace lime
 	{
 		bgfx::DynamicIndexBufferHandle *dibh = (bgfx::DynamicIndexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*dibh))
+		if (__initialized && bgfx::isValid(*dibh))
 		{
 			bgfx::destroy(*dibh);
 		}
@@ -316,7 +377,7 @@ namespace lime
 	{
 		bgfx::OcclusionQueryHandle *oqh = (bgfx::OcclusionQueryHandle *)val_data(handle);
 
-		if (bgfx::isValid(*oqh))
+		if (__initialized && bgfx::isValid(*oqh))
 		{
 			bgfx::destroy(*oqh);
 		}
@@ -328,7 +389,7 @@ namespace lime
 	{
 		bgfx::IndirectBufferHandle *ixbh = (bgfx::IndirectBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*ixbh))
+		if (__initialized && bgfx::isValid(*ixbh))
 		{
 			bgfx::destroy(*ixbh);
 		}
@@ -340,7 +401,7 @@ namespace lime
 	{
 		bgfx::VertexLayoutHandle *vlh = (bgfx::VertexLayoutHandle *)val_data(handle);
 
-		if (bgfx::isValid(*vlh))
+		if (__initialized && bgfx::isValid(*vlh))
 		{
 			bgfx::destroy(*vlh);
 		}
@@ -352,7 +413,7 @@ namespace lime
 	{
 		bgfx::TextureHandle *th = (bgfx::TextureHandle *)val_data(handle);
 
-		if (bgfx::isValid(*th))
+		if (__initialized && bgfx::isValid(*th))
 		{
 			bgfx::destroy(*th);
 		}
@@ -364,7 +425,7 @@ namespace lime
 	{
 		bgfx::UniformHandle *uh = (bgfx::UniformHandle *)val_data(handle);
 
-		if (bgfx::isValid(*uh))
+		if (__initialized && bgfx::isValid(*uh))
 		{
 			bgfx::destroy(*uh);
 		}
@@ -376,7 +437,7 @@ namespace lime
 	{
 		bgfx::FrameBufferHandle *fbh = (bgfx::FrameBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*fbh))
+		if (__initialized && bgfx::isValid(*fbh))
 		{
 			bgfx::destroy(*fbh);
 		}
@@ -1550,7 +1611,7 @@ namespace lime
 			// If we are in direct-to-display then the main loop is forced on that present cap.
 			// On composited presentation mode, the main loop can run free but metal would still be presenting only by that cap, marking the rest of your frames as missed.
 			// With it disabled, we are allowed to push upto 1050 FPS on the main loop and to the MacOS WindowServer.
-			metalLayer.framebufferOnly = NO;
+			metalLayer.framebufferOnly = vsync;
 		}
 	}
 
@@ -1590,8 +1651,6 @@ namespace lime
 		swapChain.maxFrameLatency = (uint8_t)valFieldToInt(object, "maxFrameLatency", 0);
 		return swapChain;
 	}
-
-	static bool __initialized = false;
 
 	static uint32_t __resetFlags = BGFX_RESET_NONE;
 	static uint32_t __swapChainFlags = BGFX_SWAP_CHAIN_NONE;
@@ -2764,7 +2823,9 @@ namespace lime
 	// Clean up any required resources
 	void BGFXBindings::Shutdown()
 	{
-		bgfx::shutdown();
+		if (__initialized)
+			bgfx::shutdown();
+
 		__initialized = false;
 
 #if defined(ANDROID)
