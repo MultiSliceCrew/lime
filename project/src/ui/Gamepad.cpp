@@ -55,6 +55,26 @@ namespace lime
 		return SDL_GetGamepadName(gameController);
 	}
 
+	int Gamepad::GetDeviceType(int id)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return SDL_GAMEPAD_TYPE_UNKNOWN;
+
+		return (int)SDL_GetGamepadType(gameController);
+	}
+
+	int Gamepad::GetButtonLabel(int id, int button)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
+
+		return (int)SDL_GetGamepadButtonLabel(gameController, (SDL_GamepadButton)button);
+	}
+
 	value Gamepad::GetPowerInfo(int id)
 	{
 		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
@@ -183,6 +203,68 @@ namespace lime
 
 		if (SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_PLAYER_LED_BOOLEAN, false))
 			result |= 16;
+
+		return result;
+	}
+
+	bool Gamepad::HasSensor(int id, int type)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return false;
+
+		return SDL_GamepadHasSensor(gameController, (SDL_SensorType)type);
+	}
+
+	bool Gamepad::SetSensorEnabled(int id, int type, bool enabled)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return false;
+
+		return SDL_SetGamepadSensorEnabled(gameController, (SDL_SensorType)type, enabled);
+	}
+
+	bool Gamepad::IsSensorEnabled(int id, int type)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return false;
+
+		return SDL_GamepadSensorEnabled(gameController, (SDL_SensorType)type);
+	}
+
+	float Gamepad::GetSensorDataRate(int id, int type)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return 0.0f;
+
+		return SDL_GetGamepadSensorDataRate(gameController, (SDL_SensorType)type);
+	}
+
+	value Gamepad::GetSensorData(int id, int type)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return alloc_null();
+
+		float data[3] = {0.0f, 0.0f, 0.0f};
+
+		if (!SDL_GetGamepadSensorData(gameController, (SDL_SensorType)type, data, 3))
+			return alloc_null();
+
+		value result = alloc_array(3);
+
+		for (int i = 0; i < 3; i++)
+		{
+			val_array_set_i(result, i, alloc_float(data[i]));
+		}
 
 		return result;
 	}

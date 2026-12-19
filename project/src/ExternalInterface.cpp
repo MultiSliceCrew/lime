@@ -644,6 +644,16 @@ namespace lime
 		return name ? alloc_string(name) : alloc_null();
 	}
 
+	int lime_gamepad_get_device_type(int id)
+	{
+		return Gamepad::GetDeviceType(id);
+	}
+
+	int lime_gamepad_get_button_label(int id, int button)
+	{
+		return Gamepad::GetButtonLabel(id, button);
+	}
+
 	value lime_gamepad_get_power_info(int id)
 	{
 		return Gamepad::GetPowerInfo(id);
@@ -692,6 +702,31 @@ namespace lime
 	int lime_gamepad_get_capabilities(int id)
 	{
 		return Gamepad::GetCapabilities(id);
+	}
+
+	bool lime_gamepad_has_sensor(int id, int type)
+	{
+		return Gamepad::HasSensor(id, type);
+	}
+
+	bool lime_gamepad_set_sensor_enabled(int id, int type, bool enabled)
+	{
+		return Gamepad::SetSensorEnabled(id, type, enabled);
+	}
+
+	bool lime_gamepad_is_sensor_enabled(int id, int type)
+	{
+		return Gamepad::IsSensorEnabled(id, type);
+	}
+
+	double lime_gamepad_get_sensor_data_rate(int id, int type)
+	{
+		return Gamepad::GetSensorDataRate(id, type);
+	}
+
+	value lime_gamepad_get_sensor_data(int id, int type)
+	{
+		return Gamepad::GetSensorData(id, type);
 	}
 
 	bool lime_gzip_compress(value buffer, value bytes)
@@ -810,6 +845,11 @@ namespace lime
 		return name ? alloc_string(name) : alloc_null();
 	}
 
+	int lime_joystick_get_device_type(int id)
+	{
+		return Joystick::GetDeviceType(id);
+	}
+
 	value lime_joystick_get_power_info(int id)
 	{
 		return Joystick::GetPowerInfo(id);
@@ -868,6 +908,31 @@ namespace lime
 	bool lime_joystick_set_led(int id, int red, int green, int blue)
 	{
 		return Joystick::SetLED(id, red, green, blue);
+	}
+
+	bool lime_joystick_has_sensor(int id, int type)
+	{
+		return Joystick::HasSensor(id, type);
+	}
+
+	bool lime_joystick_set_sensor_enabled(int id, int type, bool enabled)
+	{
+		return Joystick::SetSensorEnabled(id, type, enabled);
+	}
+
+	bool lime_joystick_is_sensor_enabled(int id, int type)
+	{
+		return Joystick::IsSensorEnabled(id, type);
+	}
+
+	double lime_joystick_get_sensor_data_rate(int id, int type)
+	{
+		return Joystick::GetSensorDataRate(id, type);
+	}
+
+	value lime_joystick_get_sensor_data(int id, int type)
+	{
+		return Joystick::GetSensorData(id, type);
 	}
 
 	int lime_key_code_from_scan_code(int scanCode)
@@ -2097,6 +2162,8 @@ namespace lime
 	DEFINE_PRIME2v(lime_gamepad_event_manager_register);
 	DEFINE_PRIME1(lime_gamepad_get_device_guid);
 	DEFINE_PRIME1(lime_gamepad_get_device_name);
+	DEFINE_PRIME1(lime_gamepad_get_device_type);
+	DEFINE_PRIME2(lime_gamepad_get_button_label);
 	DEFINE_PRIME1(lime_gamepad_get_power_info);
 	DEFINE_PRIME1(lime_gamepad_has_rumble);
 	DEFINE_PRIME4(lime_gamepad_rumble);
@@ -2107,6 +2174,11 @@ namespace lime
 	DEFINE_PRIME1(lime_gamepad_has_led);
 	DEFINE_PRIME4(lime_gamepad_set_led);
 	DEFINE_PRIME1(lime_gamepad_get_capabilities);
+	DEFINE_PRIME2(lime_gamepad_has_sensor);
+	DEFINE_PRIME3(lime_gamepad_set_sensor_enabled);
+	DEFINE_PRIME2(lime_gamepad_is_sensor_enabled);
+	DEFINE_PRIME2(lime_gamepad_get_sensor_data_rate);
+	DEFINE_PRIME2(lime_gamepad_get_sensor_data);
 	DEFINE_PRIME2(lime_gzip_compress);
 	DEFINE_PRIME2(lime_gzip_decompress);
 	DEFINE_PRIME4(lime_image_encode);
@@ -2116,6 +2188,7 @@ namespace lime
 	DEFINE_PRIME2v(lime_joystick_event_manager_register);
 	DEFINE_PRIME1(lime_joystick_get_device_guid);
 	DEFINE_PRIME1(lime_joystick_get_device_name);
+	DEFINE_PRIME1(lime_joystick_get_device_type);
 	DEFINE_PRIME1(lime_joystick_get_power_info);
 	DEFINE_PRIME1(lime_joystick_get_num_axes);
 	DEFINE_PRIME1(lime_joystick_get_num_buttons);
@@ -2128,6 +2201,11 @@ namespace lime
 	DEFINE_PRIME1(lime_joystick_has_mono_led);
 	DEFINE_PRIME1(lime_joystick_has_led);
 	DEFINE_PRIME4(lime_joystick_set_led);
+	DEFINE_PRIME2(lime_joystick_has_sensor);
+	DEFINE_PRIME3(lime_joystick_set_sensor_enabled);
+	DEFINE_PRIME2(lime_joystick_is_sensor_enabled);
+	DEFINE_PRIME2(lime_joystick_get_sensor_data_rate);
+	DEFINE_PRIME2(lime_joystick_get_sensor_data);
 	DEFINE_PRIME1(lime_key_code_from_scan_code);
 	DEFINE_PRIME1(lime_key_code_to_scan_code);
 	DEFINE_PRIME2v(lime_key_event_manager_register);

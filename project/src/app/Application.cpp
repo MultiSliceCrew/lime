@@ -250,6 +250,7 @@ namespace lime
 			case SDL_EVENT_GAMEPAD_BUTTON_UP:
 			case SDL_EVENT_GAMEPAD_ADDED:
 			case SDL_EVENT_GAMEPAD_REMOVED:
+			case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
 
 				ProcessGamepadEvent(event);
 				break;
@@ -282,14 +283,9 @@ namespace lime
 				break;
 
 			case SDL_EVENT_JOYSTICK_AXIS_MOTION:
-
-				ProcessJoystickEvent(event);
-				break;
-
-			case SDL_EVENT_JOYSTICK_BALL_MOTION:
+			case SDL_EVENT_JOYSTICK_HAT_MOTION:
 			case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
 			case SDL_EVENT_JOYSTICK_BUTTON_UP:
-			case SDL_EVENT_JOYSTICK_HAT_MOTION:
 			case SDL_EVENT_JOYSTICK_ADDED:
 			case SDL_EVENT_JOYSTICK_REMOVED:
 
@@ -455,7 +451,7 @@ namespace lime
 
 	void Application::ProcessGamepadEvent(SDL_Event *event)
 	{
-		if (GamepadEvent::callback)
+		if (GamepadEvent::callback || event->type == SDL_EVENT_GAMEPAD_SENSOR_UPDATE)
 		{
 			switch (event->type)
 			{
@@ -515,6 +511,42 @@ namespace lime
 					GamepadEvent::Dispatch(&gamepadEvent);
 
 					Gamepad::Disconnect(event->gdevice.which);
+					break;
+				}
+
+				case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
+				{
+					// For some reason SDL doesnt have an dedicated callback for the joystick itself,
+					// i looked inside and found out that SDL_EVENT_GAMEPAD_SENSOR_UPDATE is acually the joystick callback,
+					// so what are we gonna do is have both things be called for parity.
+					if (JoystickEvent::callback)
+					{
+						JoystickEvent joystickEvent;
+						joystickEvent.type = JOYSTICK_SENSOR_UPDATE;
+						joystickEvent.id = event->gsensor.which;
+						joystickEvent.sensor = event->gsensor.sensor;
+						joystickEvent.sensorX = event->gsensor.data[0];
+						joystickEvent.sensorY = event->gsensor.data[1];
+						joystickEvent.sensorZ = event->gsensor.data[2];
+						joystickEvent.sensorTimestamp = event->gsensor.sensor_timestamp;
+						joystickEvent.timestamp = event->gsensor.timestamp;
+						JoystickEvent::Dispatch(&joystickEvent);
+					}
+
+					if (GamepadEvent::callback && SDL_IsGamepad(event->gsensor.which))
+					{
+						GamepadEvent gamepadEvent;
+						gamepadEvent.type = GAMEPAD_SENSOR_UPDATE;
+						gamepadEvent.id = event->gsensor.which;
+						gamepadEvent.sensor = event->gsensor.sensor;
+						gamepadEvent.sensorX = event->gsensor.data[0];
+						gamepadEvent.sensorY = event->gsensor.data[1];
+						gamepadEvent.sensorZ = event->gsensor.data[2];
+						gamepadEvent.sensorTimestamp = event->gsensor.sensor_timestamp;
+						gamepadEvent.timestamp = event->gsensor.timestamp;
+						GamepadEvent::Dispatch(&gamepadEvent);
+					}
+
 					break;
 				}
 			}
@@ -699,26 +731,13 @@ namespace lime
 	{
 		if (SensorEvent::callback)
 		{
-			if (event->sensor.which == accelerometerSensorID)
-			{
-				SensorEvent sensorEvent;
-				sensorEvent.type = SENSOR_ACCELEROMETER;
-				sensorEvent.id = event->sensor.which;
-				sensorEvent.x = event->sensor.data[0];
-				sensorEvent.y = event->sensor.data[1];
-				sensorEvent.z = event->sensor.data[2];
-				SensorEvent::Dispatch(&sensorEvent);
-			}
-			else if (event->sensor.which == gyroscopeSensorID)
-			{
-				SensorEvent sensorEvent;
-				sensorEvent.type = SENSOR_GYROSCOPE;
-				sensorEvent.id = event->sensor.which;
-				sensorEvent.x = event->sensor.data[0];
-				sensorEvent.y = event->sensor.data[1];
-				sensorEvent.z = event->sensor.data[2];
-				SensorEvent::Dispatch(&sensorEvent);
-			}
+			SensorEvent sensorEvent;
+			sensorEvent.type = SDL_GetSensorTypeForID(event->sensor.which);
+			sensorEvent.id = event->sensor.which;
+			sensorEvent.x = event->sensor.data[0];
+			sensorEvent.y = event->sensor.data[1];
+			sensorEvent.z = event->sensor.data[2];
+			SensorEvent::Dispatch(&sensorEvent);
 		}
 	}
 
