@@ -4,6 +4,12 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Merged the latest FunkinCrew/lime changes: gamepad and joystick sensors, the full SDL button list with cardinal face buttons (`SOUTH`, `EAST`, `WEST`, `NORTH`), `Gamepad.type`, `Gamepad.getButtonLabel`, the new `SensorType` values and the latest BGFX. `GamepadButton.A`, `B`, `X`, `Y` and `SensorType.ACCELEROMETER`, `GYROSCOPE` stay as aliases so older code keeps building.
+- Added `Gamepad.getAxis` and `Gamepad.isButtonDown` with the last known axis values and held buttons.
+- Added `lime.ui.GamepadProfile`: radial inner and outer deadzones, trigger deadzone, response curves (linear, quadratic, cubic or a custom exponent), sensitivity, inverted and swapped sticks, button remapping, the Nintendo face button layout, `familyOf` (Xbox, PlayStation, Nintendo, Steam), button names per family, glyph keys and JSON save and load.
+- Added `lime.ui.TouchGestures`: tap, double tap, long press, swipe with direction and speed, pan, pinch and rotate from Lime touch events, with tunable thresholds.
+- Added `lime.utils.AssetLoader`: a priority queue for asset loading with a concurrency limit, groups, progress and completion events, cancellation, pause and resume, size tracking and a memory budget.
+- Added `lime.system.SaveData`: versioned saves with migrations, checksummed atomic writes through `AtomicFile`, rolling backups, recovery from the newest valid backup, delayed autosave, a save on exit, and export and import as text.
 - Added `lime.system.ScreenWake` to keep the screen on with named holds (`keepOn("song")`, `release("song")`), optional timeouts and an `onChange` event, plus `Window.keepScreenOn`. It drives `System.allowScreenTimeout`, so it works on Android, iOS and desktop.
 - Added `lime.net.Connectivity`: online state, connection type (`ConnectionType`: Wi-Fi, cellular, ethernet, VPN, Bluetooth), metered networks, downstream bandwidth and an `onChange` event with `startMonitoring()`. Android uses the new `org.haxe.lime.Connectivity` Java class and needs the `ACCESS_NETWORK_STATE` permission; other targets can call `check()`, which probes `probeURL`.
 - Added `lime.media.AudioFader`: `fadeTo`, `fadeIn`, `fadeOut` and equal power `crossfade` for any `AudioSource`, with easing and completion callbacks, and ducking (`addDuckable`, `duck(level, seconds, hold, release)`, `unduck`) that lowers registered sources together and keeps their own gain.

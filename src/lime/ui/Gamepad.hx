@@ -32,15 +32,37 @@ class Gamepad
 	private var __jsGamepad:js.html.Gamepad;
 	#end
 
+	@:noCompletion private var __axes:Array<Float> = [0, 0, 0, 0, 0, 0];
+	@:noCompletion private var __buttons:Map<Int, Bool> = new Map();
+
 	public function new(id:Int)
 	{
 		this.id = id;
 		connected = true;
 
+		onAxisMove.add(function(axis:GamepadAxis, value:Float):Void
+		{
+			var index:Int = axis;
+			if (index >= 0 && index < __axes.length) __axes[index] = value;
+		});
+		onButtonDown.add(function(button:GamepadButton):Void __buttons.set(button, true));
+		onButtonUp.add(function(button:GamepadButton):Void __buttons.remove(button));
+
 		#if (js && html5)
 		var devices = Joystick.__getDeviceData();
 		__jsGamepad = devices[this.id];
 		#end
+	}
+
+	public function getAxis(axis:GamepadAxis):Float
+	{
+		var index:Int = axis;
+		return index >= 0 && index < __axes.length ? __axes[index] : 0;
+	}
+
+	public function isButtonDown(button:GamepadButton):Bool
+	{
+		return __buttons.exists(button);
 	}
 
 	public static function addMappings(mappings:Array<String>):Void
