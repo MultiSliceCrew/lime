@@ -51,6 +51,7 @@ class Window
 	public var fullscreen(get, set):Bool;
 	public var height(get, set):Int;
 	public var hidden(get, null):Bool;
+	public var keepScreenOn(get, set):Bool;
 	public var id(default, null):Int;
 	public var maxHeight(get, set):Int;
 	public var maximized(get, set):Bool;
@@ -736,6 +737,19 @@ class Window
 	{
 		move(__x, value);
 		return __y;
+	}
+
+	@:noCompletion private function get_keepScreenOn():Bool
+	{
+		return lime.system.ScreenWake.isHeld("window:" + id);
+	}
+
+	@:noCompletion private function set_keepScreenOn(value:Bool):Bool
+	{
+		if (value) lime.system.ScreenWake.keepOn("window:" + id);
+		else
+			lime.system.ScreenWake.release("window:" + id);
+		return value;
 	}
 }
 
