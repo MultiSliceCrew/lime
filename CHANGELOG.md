@@ -4,6 +4,8 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Android: the app is marked with `android:appCategory="game"` by default (change it with `<config:android app-category="..." />`), so Android 16 and 17 keep the window orientation on tablets and foldables instead of forcing a resizable window. When the orientation is locked, the manifest also gets `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`, the opt-out Android 16 accepts.
+- iOS: the window orientation now applies to iPad too through `UISupportedInterfaceOrientations~ipad`.
 - Merged the latest FunkinCrew/lime changes: gamepad and joystick sensors, the full SDL button list with cardinal face buttons (`SOUTH`, `EAST`, `WEST`, `NORTH`), `Gamepad.type`, `Gamepad.getButtonLabel`, the new `SensorType` values and the latest BGFX. `GamepadButton.A`, `B`, `X`, `Y` and `SensorType.ACCELEROMETER`, `GYROSCOPE` stay as aliases so older code keeps building.
 - Added `Gamepad.getAxis` and `Gamepad.isButtonDown` with the last known axis values and held buttons.
 - Added `lime.ui.GamepadProfile`: radial inner and outer deadzones, trigger deadzone, response curves (linear, quadratic, cubic or a custom exponent), sensitivity, inverted and swapped sticks, button remapping, the Nintendo face button layout, `familyOf` (Xbox, PlayStation, Nintendo, Steam), button names per family, glyph keys and JSON save and load.

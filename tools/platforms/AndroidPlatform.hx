@@ -445,8 +445,10 @@ class AndroidPlatform extends PlatformTarget
 			"android:enableOnBackInvokedCallback": "false",
 			"android:hardwareAccelerated": "true",
 			"android:allowNativeHeapPointerTagging": context.ANDROID_TARGET_SDK_VERSION >= 30 ? "false" : null,
-			"android:largeHeap": "true"
+			"android:largeHeap": "true",
+			"android:appCategory": project.config.getString("android.app-category", "game")
 		});
+		context.ANDROID_LOCK_ORIENTATION = project.window.orientation == PORTRAIT || project.window.orientation == LANDSCAPE;
 		context.ANDROID_APPLICATION_CHILDREN = project.config.get("android.application").xmlChildren;
 		context.ANDROID_ACTIVITY = project.config.getKeyValueArray("android.activity", {
 			"android:name": "MainActivity",
