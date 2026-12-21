@@ -144,6 +144,22 @@ class Window
 
 	public var onRestore(default, null) = new Event<Void->Void>();
 	public var onSafeAreaChange(default, null) = new Event<Rectangle->Void>();
+	/**
+		Dispatched when the window moves to another screen, with the new screen.
+	**/
+	public var onDisplayChange(default, null) = new Event<Display->Void>();
+	/**
+		Index of the screen the window is on, for `System.getDisplay`. `-1` when it is not known.
+	**/
+	public var displayIndex(get, never):Int;
+	/**
+		Refresh rate of the screen the window is on, in hertz. `0` when it is not known.
+	**/
+	public var refreshRate(get, never):Int;
+	/**
+		Space taken by notches, rounded corners and system bars on each side, in window pixels.
+	**/
+	public var safeAreaInsets(get, never):{left:Float, top:Float, right:Float, bottom:Float};
 	public var onShow(default, null) = new Event<Void->Void>();
 	public var onTextEdit(default, null) = new Event<String->Int->Int->Void>();
 	public var onTextInput(default, null) = new Event<String->Void>();
@@ -424,6 +440,75 @@ class Window
 	@:noCompletion private function get_safeArea():Rectangle
 	{
 		return __backend.getSafeArea();
+	}
+
+	/**
+		Moves the window to another screen.
+		@param index The screen, from `0` to `System.numDisplays - 1`.
+		@param center Places the window in the middle of that screen, instead of keeping its place on it.
+		@return Whether the screen exists.
+	**/
+	public function moveToDisplay(index:Int, center:Bool = true):Bool
+	{
+		if (index < 0 || index >= lime.system.System.numDisplays) return false;
+		var target = lime.system.System.getDisplay(index);
+		if (target == null || target.bounds == null) return false;
+
+		var bounds = target.bounds;
+		if (center)
+		{
+			move(Std.int(bounds.x + (bounds.width - width) / 2), Std.int(bounds.y + (bounds.height - height) / 2));
+		}
+		else
+		{
+			var current = display;
+			var offsetX = current != null && current.bounds != null ? x - current.bounds.x : 0;
+			var offsetY = current != null && current.bounds != null ? y - current.bounds.y : 0;
+			move(Std.int(bounds.x + offsetX), Std.int(bounds.y + offsetY));
+		}
+
+		__checkDisplay();
+		return true;
+	}
+
+	@:noCompletion private function get_displayIndex():Int
+	{
+		var current = display;
+		return current != null ? current.id : -1;
+	}
+
+	@:noCompletion private function get_refreshRate():Int
+	{
+		var current = display;
+		if (current == null || current.currentMode == null) return 0;
+		return current.currentMode.refreshRate;
+	}
+
+	@:noCompletion private function get_safeAreaInsets():{left:Float, top:Float, right:Float, bottom:Float}
+	{
+		var area = safeArea;
+		if (area == null) return {left: 0, top: 0, right: 0, bottom: 0};
+		return {
+			left: Math.max(0, area.x),
+			top: Math.max(0, area.y),
+			right: Math.max(0, width - area.x - area.width),
+			bottom: Math.max(0, height - area.y - area.height)
+		};
+	}
+
+	@:noCompletion private var __lastDisplayId:Int = -2;
+
+	@:noCompletion private function __checkDisplay():Void
+	{
+		var current = display;
+		if (current == null) return;
+
+		var id = current.id;
+		if (id == __lastDisplayId) return;
+
+		var first = __lastDisplayId == -2;
+		__lastDisplayId = id;
+		if (!first) onDisplayChange.dispatch(current);
 	}
 
 	@:noCompletion private var __lastSafeArea:Rectangle;

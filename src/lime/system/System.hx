@@ -685,6 +685,8 @@ class System
 	{
 		#if (lime_cffi && !macro)
 		return NativeCFFI.lime_system_get_allow_screen_timeout();
+		#elseif (js && html5)
+		return !WebPlatform.keepAwake;
 		#else
 		return true;
 		#end
@@ -694,6 +696,9 @@ class System
 	{
 		#if (lime_cffi && !macro)
 		return NativeCFFI.lime_system_set_allow_screen_timeout(value);
+		#elseif (js && html5)
+		WebPlatform.keepAwake = !value;
+		return value;
 		#else
 		return true;
 		#end

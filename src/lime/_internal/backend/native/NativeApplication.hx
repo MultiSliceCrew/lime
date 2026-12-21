@@ -750,12 +750,14 @@ class NativeApplication
 					window.__x = windowEventInfo.x;
 					window.__y = windowEventInfo.y;
 					window.onMove.dispatch(windowEventInfo.x, windowEventInfo.y);
+					window.__checkDisplay();
 
 				case WINDOW_RESIZE:
 					window.__width = windowEventInfo.width;
 					window.__height = windowEventInfo.height;
 					window.onResize.dispatch(windowEventInfo.width, windowEventInfo.height);
 					window.__checkSafeArea();
+					window.__checkDisplay();
 
 				case WINDOW_SCALE_CHANGED:
 					#if (lime_cffi && !macro)

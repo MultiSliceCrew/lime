@@ -77,7 +77,7 @@ class HTML5Thread
 			// A worker is the script itself. On the page, Lime's output wrapper keeps the script's URL as it
 			// loads, before lime.embed() runs this code, where the current script is the page's own. A
 			// script loaded as a module, or without the wrapper, has neither.
-			return #if !haxe4 untyped __js__ #else Syntax.code #end ("typeof window == \"undefined\" ? self.location.href : (typeof $lime_script_url !== \"undefined\" && $lime_script_url ? $lime_script_url : (document.currentScript != null && document.currentScript.src ? document.currentScript.src : null))");
+			return #if !haxe4 untyped __js__ #else js.Syntax.code #end ("typeof window == \"undefined\" ? self.location.href : (typeof $lime_script_url !== \"undefined\" && $lime_script_url ? $lime_script_url : (document.currentScript != null && document.currentScript.src ? document.currentScript.src : null))");
 		}
 		catch (e:Dynamic)
 		{
