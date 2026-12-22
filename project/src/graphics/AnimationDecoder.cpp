@@ -27,6 +27,40 @@ namespace lime
 		}
 	}
 
+	static bool IsAnimation(IMG_AnimationDecoder *decoder)
+	{
+		return SDL_HasProperty(IMG_GetAnimationDecoderProperties(decoder), IMG_PROP_METADATA_LOOP_COUNT_NUMBER);
+	}
+
+	bool AnimationDecoder::IsReadable(File *file, const char *type)
+	{
+		if (!file || !file->handle)
+		{
+			return false;
+		}
+
+		SDL_IOStream *stream = (SDL_IOStream *)file->handle;
+
+		Sint64 start = SDL_TellIO(stream);
+
+		IMG_AnimationDecoder *decoder = IMG_CreateAnimationDecoder_IO(stream, false, type);
+
+		bool readable = false;
+
+		if (decoder)
+		{
+			readable = IsAnimation(decoder);
+			IMG_CloseAnimationDecoder(decoder);
+		}
+
+		if (start >= 0)
+		{
+			SDL_SeekIO(stream, start, SDL_IO_SEEK_SET);
+		}
+
+		return readable;
+	}
+
 	bool AnimationDecoder::Open(File *file, const char *type)
 	{
 		if (!file || !file->handle)
@@ -35,6 +69,12 @@ namespace lime
 		}
 
 		IMG_AnimationDecoder *decoder = IMG_CreateAnimationDecoder_IO((SDL_IOStream *)file->handle, false, type);
+
+		if (decoder && !IsAnimation(decoder))
+		{
+			IMG_CloseAnimationDecoder(decoder);
+			decoder = nullptr;
+		}
 
 		if (!decoder)
 		{

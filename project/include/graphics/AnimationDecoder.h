@@ -12,6 +12,8 @@ namespace lime
 		AnimationDecoder();
 		~AnimationDecoder();
 
+		static bool IsReadable(File *file, const char *type);
+
 		bool Open(File *file, const char *type);
 		bool GetFrame(ImageBuffer *imageBuffer, int *duration);
 		int GetStatus();

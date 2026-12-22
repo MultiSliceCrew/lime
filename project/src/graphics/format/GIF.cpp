@@ -1,5 +1,6 @@
 #include <climits>
 #include <graphics/format/GIF.h>
+#include <graphics/AnimationDecoder.h>
 #include <graphics/ImageBuffer.h>
 #include <graphics/PixelFormat.h>
 #include <SDL3/SDL.h>
@@ -18,6 +19,11 @@ namespace lime
 		}
 
 		if (!IMG_isGIF((SDL_IOStream *)file->handle))
+		{
+			return false;
+		}
+
+		if (!AnimationDecoder::IsReadable(file, "gif"))
 		{
 			return false;
 		}
