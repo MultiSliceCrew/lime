@@ -3,9 +3,6 @@ package lime.vfs;
 import haxe.io.Bytes;
 import lime.utils.AssetLibrary;
 
-/**
-	The files of an asset library, usually the assets built into the game, with everything else mounted over them.
-**/
 @:access(lime.utils.AssetLibrary)
 class LibraryLayer extends FileLayer
 {

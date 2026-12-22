@@ -5,25 +5,13 @@ import haxe.io.Bytes;
 import sys.FileSystem;
 import sys.io.File;
 
-/**
-	A folder on the disk. Only the folders that are looked at are read, so a big one costs nothing to mount.
-
-	Windows and macOS do not care about upper and lower case in file names, Linux and Android do. With
-	`VirtualFileSystem.ignoreCase`, files that a mod names with the wrong case are found on all of them.
-**/
 class FolderLayer extends FileLayer
 {
-	/**
-		The folder on the disk.
-	**/
 	public var folder(default, null):String;
 
 	@:noCompletion private var __listings:Map<String, FolderListing> = new Map();
 	@:noCompletion private var __mutex:sys.thread.Mutex = new sys.thread.Mutex();
 
-	/**
-		@param writable Whether files may be saved to the folder. It is created when the first one is.
-	**/
 	public function new(folder:String, writable:Bool = false, ?name:String)
 	{
 		folder = StringTools.replace(folder, "\\", "/");

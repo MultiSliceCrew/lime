@@ -2,9 +2,6 @@ package lime.vfs;
 
 import haxe.io.Bytes;
 
-/**
-	Files kept in memory: made while the game runs, downloaded, or used to replace others in a test.
-**/
 class MemoryLayer extends FileLayer
 {
 	@:noCompletion private var __files:Map<String, MemoryFile> = new Map();

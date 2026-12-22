@@ -1,8 +1,5 @@
 package lime.vfs;
 
-/**
-	The files and folders of a layer, found with or without caring about upper and lower case.
-**/
 @:noCompletion class PathIndex
 {
 	private var exact:Map<String, Bool> = new Map();
@@ -28,7 +25,6 @@ package lime.vfs;
 		if (lower.get(key) == path)
 		{
 			lower.remove(key);
-			// Another file may differ only in its case.
 			for (other in exact.keys())
 			{
 				if (other.toLowerCase() == key)

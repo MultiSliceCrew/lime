@@ -9,16 +9,10 @@ import lime.utils.AssetLibrary;
 import lime.utils.AssetType;
 import lime.utils.Bytes;
 
-/**
-	Lets `Assets` load from a `VirtualFileSystem`. Make one with `VirtualFileSystem.install`.
-**/
 class VirtualAssetLibrary extends AssetLibrary
 {
 	public var files(default, null):VirtualFileSystem;
 
-	/**
-		The type of asset each file extension is. Files with others are `BINARY`, and can be read as text too.
-	**/
 	public static var extensions:Map<String, AssetType> = [
 		"png" => IMAGE, "jpg" => IMAGE, "jpeg" => IMAGE, "gif" => IMAGE, "bmp" => IMAGE, "webp" => IMAGE,
 		"ogg" => SOUND, "wav" => SOUND, "mp3" => SOUND, "opus" => SOUND, "flac" => SOUND, "m4a" => SOUND,
@@ -34,9 +28,6 @@ class VirtualAssetLibrary extends AssetLibrary
 		loaded = true;
 	}
 
-	/**
-		Forgets the assets that were loaded, so the next time they come from the layers as they are now.
-	**/
 	public function clear():Void
 	{
 		cachedAudioBuffers = new Map();
@@ -167,9 +158,6 @@ class VirtualAssetLibrary extends AssetLibrary
 		return Future.withValue((this : AssetLibrary));
 	}
 
-	/**
-		When a file comes from the assets of the game, their library knows best how to load it.
-	**/
 	private function libraryOf(id:String):Null<{library:AssetLibrary, path:String}>
 	{
 		var found = files.find(id);

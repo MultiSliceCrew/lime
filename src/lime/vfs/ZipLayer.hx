@@ -11,20 +11,10 @@ import sys.io.FileInput;
 import sys.io.FileSeek;
 #end
 
-/**
-	The files of a `.zip`, read one at a time when they are needed. Nothing is written to the disk, and only the list
-	of files stays in memory.
-**/
 class ZipLayer extends FileLayer
 {
-	/**
-		The folder inside of the zip that everything is in, which is left out of the paths. Zips of mods often have one.
-	**/
 	public var root(default, null):String = "";
 
-	/**
-		Whether the checksum of every file is checked when it is read. A damaged file then counts as missing.
-	**/
 	public var verify:Bool = true;
 
 	@:noCompletion private var __entries:Map<String, ZipFile> = new Map();
@@ -41,10 +31,6 @@ class ZipLayer extends FileLayer
 		super(name);
 	}
 
-	/**
-		Opens a zip that is in memory. Throws a message when it can not be read.
-		@param skipRoot When every file is in the same folder, leave that folder out of the paths.
-	**/
 	public static function fromBytes(bytes:Bytes, name:String = "zip", skipRoot:Bool = true):ZipLayer
 	{
 		var layer = new ZipLayer(name);
@@ -54,9 +40,6 @@ class ZipLayer extends FileLayer
 	}
 
 	#if sys
-	/**
-		Opens a zip on the disk, which stays open until the layer is closed. Throws a message when it can not be read.
-	**/
 	public static function fromFile(path:String, ?name:String, skipRoot:Bool = true):ZipLayer
 	{
 		var layer = new ZipLayer(name != null ? name : haxe.io.Path.withoutDirectory(path));
@@ -94,7 +77,6 @@ class ZipLayer extends FileLayer
 
 		try
 		{
-			// The name and extra fields here may have another length than in the list at the end.
 			var header = read(entry.offset, 30);
 			if (header.getInt32(0) != 0x04034B50) throw "the file header is damaged";
 			var start = entry.offset + 30 + header.getUInt16(26) + header.getUInt16(28);
@@ -172,7 +154,6 @@ class ZipLayer extends FileLayer
 
 	private function open(total:Int, skipRoot:Bool):Void
 	{
-		// The end record is the last thing in the file, before a comment of up to 64 KB.
 		var tailLength = total < 65557 ? total : 65557;
 		if (tailLength < 22) throw 'The file "$name" is not a zip';
 		var tail = read(total - tailLength, tailLength);
@@ -207,7 +188,6 @@ class ZipLayer extends FileLayer
 			position += 46 + nameLength + directory.getUInt16(position + 30) + directory.getUInt16(position + 32);
 
 			if (StringTools.endsWith(path, "/")) continue;
-			// A path that leaves the zip is an attack or a mistake.
 			entry.path = VirtualFileSystem.normalize(path);
 			if (entry.path == null || entry.path == "") continue;
 			if (StringTools.startsWith(entry.path, "__MACOSX/") || StringTools.endsWith(entry.path, ".DS_Store")) continue;

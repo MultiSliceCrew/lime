@@ -5,20 +5,8 @@ import haxe.io.BytesOutput;
 import lime._internal.format.Deflate;
 import lime.utils.Hash;
 
-/**
-	Makes a `.zip` in memory.
-
-	```haxe
-	var zip = new ZipWriter();
-	zip.add("data/song.json", Bytes.ofString(json));
-	File.saveBytes("song.zip", zip.finish());
-	```
-**/
 class ZipWriter
 {
-	/**
-		How many files were added.
-	**/
 	public var count(default, null):Int = 0;
 
 	@:noCompletion private var __output:BytesOutput = new BytesOutput();
@@ -26,10 +14,6 @@ class ZipWriter
 
 	public function new() {}
 
-	/**
-		Adds a file. Files that do not get smaller, like images and sounds, are stored as they are.
-		@param level How hard to compress, from `0` (not at all) to `9`, or `-1` for the usual.
-	**/
 	public function add(path:String, bytes:Bytes, level:Int = -1, ?modified:Date):Void
 	{
 		var name = Bytes.ofString(path);
@@ -59,9 +43,6 @@ class ZipWriter
 		count++;
 	}
 
-	/**
-		Ends the zip and returns it.
-	**/
 	public function finish():Bytes
 	{
 		var offset = __output.length;
@@ -81,7 +62,7 @@ class ZipWriter
 	private static function header(output:BytesOutput, method:Int, time:Int, day:Int, crc:Int, compressed:Int, size:Int, nameLength:Int):Void
 	{
 		output.writeUInt16(20);
-		output.writeUInt16(0x0800); // the name is UTF-8
+		output.writeUInt16(0x0800);
 		output.writeUInt16(method);
 		output.writeUInt16(time);
 		output.writeUInt16(day);
