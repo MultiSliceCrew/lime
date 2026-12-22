@@ -3779,6 +3779,8 @@ abstract WebGL2RenderContext(Dynamic) from Dynamic to Dynamic {
 	#end
 	{
 		var size = (srcData != null) ? srcData.byteLength : 0;
+		if (srcOffset > 0) size -= srcOffset;
+		if (length > 0 && length < size) size = length;
 		__tempPointer.set(srcData, srcOffset);
 		this.bufferData(target, size, __tempPointer, usage);
 	}

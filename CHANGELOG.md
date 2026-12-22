@@ -4,6 +4,8 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Added `lime.system.PerformanceHint`: tells Android 12 and newer how long each frame takes and how long it may take (`PerformanceHintManager`), so the system raises the processor speed in heavy moments right away and lowers it in light ones. `start(60)` measures update and draw on its own, `framerate` can change while running and `lastWork` has the time of the last frame. Other systems and devices without support do nothing.
+- `WebGL2RenderContext.bufferData` with `srcOffset` and `length` uploads only that part on native targets, instead of reading past the end of the array.
 - Android: the app is marked with `android:appCategory="game"` by default (change it with `<config:android app-category="..." />`), so Android 16 and 17 keep the window orientation on tablets and foldables instead of forcing a resizable window. When the orientation is locked, the manifest also gets `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`, the opt-out Android 16 accepts.
 - iOS: the window orientation now applies to iPad too through `UISupportedInterfaceOrientations~ipad`.
 - Merged the latest FunkinCrew/lime changes: gamepad and joystick sensors, the full SDL button list with cardinal face buttons (`SOUTH`, `EAST`, `WEST`, `NORTH`), `Gamepad.type`, `Gamepad.getButtonLabel`, the new `SensorType` values and the latest BGFX. `GamepadButton.A`, `B`, `X`, `Y` and `SensorType.ACCELEROMETER`, `GYROSCOPE` stay as aliases so older code keeps building.
