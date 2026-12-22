@@ -1168,9 +1168,9 @@ class ImageDataUtil
 		var newData = new UInt8Array(newWidth * newHeight * 4);
 		var sourceIndex:Int, index:Int;
 
-		for (y in 0...buffer.height)
+		for (y in 0...(buffer.height < newHeight ? buffer.height : newHeight))
 		{
-			for (x in 0...buffer.width)
+			for (x in 0...(buffer.width < newWidth ? buffer.width : newWidth))
 			{
 				sourceIndex = (y * buffer.width + x) * 4;
 				index = (y * newWidth + x) * 4;

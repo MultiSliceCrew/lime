@@ -60,6 +60,7 @@ class StackBlur
 		if (iterations > 3) iterations = 3;
 
 		var px = image.data;
+		if (px == null || width <= 0 || height <= 0 || (width : Float) * height * 4 > px.length) return;
 		var x:Int, y:Int, i:Int, p:Int, yp:Int, yi:Int, yw:Int;
 		var a:Int, pa:Int;
 
@@ -135,7 +136,7 @@ class StackBlur
 					ssy[sy] = pa;
 					if (++sy == divy) sy = 0;
 				}
-				yp = w;
+				yp = h1 > 0 ? w : 0;
 				for (i in 1...(radiusY + 1))
 				{
 					yi = (yp + x) << 2;
@@ -198,6 +199,7 @@ class StackBlur
 		#end
 
 		var px = image.data;
+		if (px == null || width <= 0 || height <= 0 || (width : Float) * height * 4 > px.length) return;
 		var x:Int, y:Int, i:Int, p:Int, yp:Int, yi:Int, yw:Int;
 		var r:Int, g:Int, b:Int, a:Int, pr:Int, pg:Int, pb:Int, pa:Int;
 		var f:Float;
@@ -306,7 +308,7 @@ class StackBlur
 					sy.a = pa;
 					sy = sy.n;
 				}
-				yp = w;
+				yp = h1 > 0 ? w : 0;
 				for (i in 1...(radiusY + 1))
 				{
 					yi = (yp + x) << 2;

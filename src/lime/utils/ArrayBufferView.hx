@@ -698,11 +698,7 @@ class ArrayBufferView
 
 	public static inline extern function getFloat32_BE(buffer:ArrayBuffer, byteOffset:Int):Float
 	{
-		#if cpp
-		untyped return __global__.__hxcpp_memory_get_float(buffer.getData(), byteOffset);
-		#else
-		return buffer.getFloat(byteOffset);
-		#end
+		return haxe.io.FPHelper.i32ToFloat(getInt32_BE(buffer, byteOffset));
 	}
 
 	public static inline extern function setFloat32(buffer:ArrayBuffer, byteOffset:Int, value:Float)
@@ -716,11 +712,7 @@ class ArrayBufferView
 
 	public static inline extern function setFloat32_BE(buffer:ArrayBuffer, byteOffset:Int, value:Float)
 	{
-		#if cpp
-		untyped __global__.__hxcpp_memory_set_float(buffer.getData(), byteOffset, value);
-		#else
-		buffer.setFloat(byteOffset, value);
-		#end
+		setInt32_BE(buffer, byteOffset, haxe.io.FPHelper.floatToI32(value));
 	}
 
 	public static inline extern function getFloat64(buffer:ArrayBuffer, byteOffset:Int):Float
@@ -734,11 +726,7 @@ class ArrayBufferView
 
 	public static inline extern function getFloat64_BE(buffer:ArrayBuffer, byteOffset:Int):Float
 	{
-		#if cpp
-		untyped return __global__.__hxcpp_memory_get_double(buffer.getData(), byteOffset);
-		#else
-		return buffer.getDouble(byteOffset);
-		#end
+		return haxe.io.FPHelper.i64ToDouble(getInt32_BE(buffer, byteOffset + 4), getInt32_BE(buffer, byteOffset));
 	}
 
 	public static inline extern function setFloat64(buffer:ArrayBuffer, byteOffset:Int, value:Float)
@@ -752,11 +740,9 @@ class ArrayBufferView
 
 	public static inline extern function setFloat64_BE(buffer:ArrayBuffer, byteOffset:Int, value:Float)
 	{
-		#if cpp
-		untyped __global__.__hxcpp_memory_set_double(buffer.getData(), byteOffset, value);
-		#else
-		buffer.setDouble(byteOffset, value);
-		#end
+		var bits = haxe.io.FPHelper.doubleToI64(value);
+		setInt32_BE(buffer, byteOffset, bits.high);
+		setInt32_BE(buffer, byteOffset + 4, bits.low);
 	}
 
 	// Internal

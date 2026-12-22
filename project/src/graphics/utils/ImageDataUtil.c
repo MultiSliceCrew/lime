@@ -473,7 +473,7 @@ int lime_image_util_stack_blur (uint8_t* px, int w, int h, int radiusX, int radi
 
 			}
 
-			yp = w;
+			yp = h1 > 0 ? w : 0;
 
 			for (i = 1; i < radiusY + 1; i++) {
 

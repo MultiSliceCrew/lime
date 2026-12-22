@@ -203,8 +203,8 @@ class HTML5Window
 			element.addEventListener("touchend", handleTouchEvent, true);
 			element.addEventListener("touchcancel", handleTouchEvent, true);
 
-			element.addEventListener("gamepadconnected", handleGamepadEvent, true);
-			element.addEventListener("gamepaddisconnected", handleGamepadEvent, true);
+			Browser.window.addEventListener("gamepadconnected", handleGamepadEvent, true);
+			Browser.window.addEventListener("gamepaddisconnected", handleGamepadEvent, true);
 		}
 
 		createContext();
@@ -259,8 +259,8 @@ class HTML5Window
 			element.removeEventListener("touchend", handleTouchEvent, true);
 			element.removeEventListener("touchcancel", handleTouchEvent, true);
 
-			element.removeEventListener("gamepadconnected", handleGamepadEvent, true);
-			element.removeEventListener("gamepaddisconnected", handleGamepadEvent, true);
+			Browser.window.removeEventListener("gamepadconnected", handleGamepadEvent, true);
+			Browser.window.removeEventListener("gamepaddisconnected", handleGamepadEvent, true);
 		}
 
 		parent.application.__removeWindow(parent);
@@ -994,8 +994,8 @@ class HTML5Window
 			}
 		}
 
-		var windowWidth:Float = setWidth;
-		var windowHeight:Float = setHeight;
+		var windowWidth:Float = parent.__width;
+		var windowHeight:Float = parent.__height;
 
 		if (windowWidth == 0 || windowHeight == 0)
 		{
