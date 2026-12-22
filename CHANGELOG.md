@@ -4,6 +4,7 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- `haxe.Timer.stamp` is not inlined in cppia hosts and scripts, so compiled scripts that measure time no longer depend on `lime.system.System`.
 - Fixed the application closing when it opened a damaged GIF or animated WebP, with `AnimationDecoder` or `Image`. SDL_image kept calling itself until the stack overflowed. These files now return `null` like any other damaged picture.
 - Merged the latest FunkinCrew/lime changes: newer SDL and miniaudio, gamepad rumble on HTML5, and the Android rotation read from the display instead of the accelerometer.
 - Brought fixes from the official Lime: gamepads connected before the page got focus are found on HTML5, touches are placed correctly when the canvas is scaled, `ArrayBufferView` big-endian floats are really big-endian, blurring an image one pixel tall and shrinking an image buffer no longer read or write outside of it, and iOS builds are no longer signed with `get-task-allow`, which the App Store refuses.

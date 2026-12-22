@@ -243,7 +243,7 @@ class Timer
 		return r;
 	}
 
-	public static inline function stamp():Float
+	public static #if !(scriptable || cppia) inline #end function stamp():Float
 	{
 		return System.getTimer() / 1000;
 	}
