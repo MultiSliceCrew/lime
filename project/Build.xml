@@ -191,12 +191,14 @@
 		<section if="LIME_SDL_IMAGE">
 
 			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl_image/include" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/libdeflate" />
 			<compilerflag value="-DLIME_SDL_IMAGE" />
 
 			<file name="src/graphics/format/BMP.cpp" />
 			<file name="src/graphics/format/GIF.cpp" />
 			<file name="src/graphics/format/JPEG.cpp" />
 			<file name="src/graphics/format/PNG.cpp" />
+			<file name="src/graphics/format/PNGReader.cpp" />
 			<file name="src/graphics/format/SVG.cpp" />
 			<file name="src/graphics/format/WEBP.cpp" />
 
@@ -288,6 +290,7 @@
 	<include name="lib/freetype-files.xml" />
 	<include name="lib/harfbuzz-files.xml" />
 	<include name="lib/glad-files.xml" />
+	<include name="lib/libdeflate-files.xml" />
 	<include name="lib/lzma-files.xml" />
 	<include name="lib/vorbis-files.xml" />
 	<include name="lib/ogg-files.xml" />
@@ -345,6 +348,7 @@
 			<files id="native-toolkit-sdl_image-deps-libwebp-sharpyuv" />
 			<files id="native-toolkit-sdl_image-deps-libwebp" />
 			<files id="native-toolkit-sdl_image" />
+			<files id="native-toolkit-libdeflate" />
 
 		</section>
 

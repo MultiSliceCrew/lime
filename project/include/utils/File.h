@@ -23,4 +23,14 @@ namespace lime
 		SDL_IOStream *handle;
 	};
 
+	class FileBlocking
+	{
+	  public:
+		FileBlocking(File *file);
+		~FileBlocking();
+
+	  private:
+		bool blocking;
+	};
+
 } // namespace lime

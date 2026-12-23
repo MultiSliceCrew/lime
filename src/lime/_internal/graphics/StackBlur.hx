@@ -5,6 +5,7 @@ import lime.math.Rectangle;
 import lime.math.Vector2;
 
 // Ported from https://github.com/CreateJS/EaselJS/blob/master/src/easeljs/filters/BlurFilter.js
+@:access(lime._internal.graphics.ImageDataUtil)
 class StackBlur
 {
 	private static var MUL_TABLE:Array<Int> = [
@@ -31,7 +32,10 @@ class StackBlur
 	public static function blur(dest:Image, source:Image, sourceRect:Rectangle, destPoint:Vector2, blurX:Float, blurY:Float, quality:Int)
 	{
 		dest.copyPixels(source, sourceRect, destPoint);
-		__stackBlurCanvasRGBA(dest, Std.int(sourceRect.width), Std.int(sourceRect.height), blurX, blurY, quality);
+
+		if (ImageDataUtil.__isWholeBuffer(dest)) __stackBlurCanvasRGBA(dest, dest.buffer.width, dest.buffer.height, blurX, blurY, quality);
+		else
+			__stackBlurCanvasRGBA(dest, Std.int(sourceRect.width), Std.int(sourceRect.height), blurX, blurY, quality);
 	}
 
 	/**
@@ -41,7 +45,10 @@ class StackBlur
 	public static function blurAlpha(dest:Image, source:Image, sourceRect:Rectangle, destPoint:Vector2, blurX:Float, blurY:Float, quality:Int)
 	{
 		dest.copyPixels(source, sourceRect, destPoint);
-		__stackBlurCanvasAlpha(dest, Std.int(sourceRect.width), Std.int(sourceRect.height), blurX, blurY, quality);
+
+		if (ImageDataUtil.__isWholeBuffer(dest)) __stackBlurCanvasAlpha(dest, dest.buffer.width, dest.buffer.height, blurX, blurY, quality);
+		else
+			__stackBlurCanvasAlpha(dest, Std.int(sourceRect.width), Std.int(sourceRect.height), blurX, blurY, quality);
 	}
 
 	// __stackBlurCanvasRGBA without what it does to the red, green and blue channels: the alpha it writes is the same

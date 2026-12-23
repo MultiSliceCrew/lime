@@ -1,3 +1,4 @@
+#include <hx/CFFI.h>
 #include <utils/File.h>
 
 namespace lime
@@ -131,6 +132,19 @@ namespace lime
 	size_t File::Write(const void *ptr, size_t size)
 	{
 		return handle ? SDL_WriteIO(handle, ptr, size) : 0;
+	}
+
+	FileBlocking::FileBlocking(File *file)
+	{
+		blocking = file->handle && SDL_GetIOSize(file->handle) >= 8192 && gc_try_blocking();
+	}
+
+	FileBlocking::~FileBlocking()
+	{
+		if (blocking)
+		{
+			gc_exit_blocking();
+		}
 	}
 
 } // namespace lime

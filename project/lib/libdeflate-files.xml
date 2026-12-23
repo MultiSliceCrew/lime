@@ -1,0 +1,18 @@
+<xml>
+
+	<files id="native-toolkit-libdeflate">
+
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/libdeflate" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/libdeflate/lib/arm/cpu_features.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/libdeflate/lib/x86/cpu_features.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/libdeflate/lib/adler32.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/libdeflate/lib/crc32.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/libdeflate/lib/deflate_compress.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/libdeflate/lib/deflate_decompress.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/libdeflate/lib/utils.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/libdeflate/lib/zlib_compress.c" />
+
+	</files>
+
+</xml>

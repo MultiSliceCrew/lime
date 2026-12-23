@@ -392,6 +392,9 @@ class Image
 			destPoint.y = 0;
 		}
 
+		if (sourceRect.width <= 0 || sourceRect.height <= 0)
+			return;
+
 		if (sourceImage == this && destPoint.x < sourceRect.right && destPoint.y < sourceRect.bottom)
 		{
 			// TODO: Optimize further?

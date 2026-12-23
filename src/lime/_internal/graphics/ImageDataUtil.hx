@@ -706,6 +706,68 @@ class ImageDataUtil
 		image.version++;
 	}
 
+	public static function glow(image:Image, sourceImage:Image, sourceRect:Rectangle, destPoint:Vector2, blurX:Float, blurY:Float, quality:Int,
+			strength:Float, colorMatrix:ColorMatrix):Image
+	{
+		#if (lime_cffi && cpp && !macro)
+		if (nativeEnabled
+			&& image.type == DATA
+			&& image.data != null
+			&& image.transparent
+			&& image.buffer.bitsPerPixel == 32
+			&& __isWholeBuffer(image)
+			&& __usesOnlyAlpha(colorMatrix))
+		{
+			var palette = __alphaPalette(image.buffer.format, image.buffer.premultiplied, strength, colorMatrix);
+			var radiusX = Math.round(blurX) >> 1;
+			var radiusY = Math.round(blurY) >> 1;
+			image.copyPixels(sourceImage, sourceRect, destPoint);
+
+			if (NativeCFFI.lime_image_data_util_blur_alpha(__pointer(image.data), image.buffer.width, image.buffer.height,
+				image.buffer.format == ARGB32 ? 0 : 3, radiusX, radiusY, quality, __pointer(palette)))
+			{
+				image.dirty = true;
+				image.version++;
+				return image;
+			}
+
+			image.fillRect(image.rect, 0);
+		}
+		#end
+
+		var result = gaussianBlur(image, sourceImage, sourceRect, destPoint, blurX, blurY, quality, strength);
+		result.colorTransform(result.rect, colorMatrix);
+		return result;
+	}
+
+	#if (lime_cffi && cpp && !macro)
+	private static function __usesOnlyAlpha(colorMatrix:ColorMatrix):Bool
+	{
+		return colorMatrix.redMultiplier == 0 && colorMatrix.greenMultiplier == 0 && colorMatrix.blueMultiplier == 0;
+	}
+
+	private static function __alphaPalette(format:PixelFormat, premultiplied:Bool, strength:Float, colorMatrix:ColorMatrix):UInt8Array
+	{
+		var data = new UInt8Array(1024);
+		var alphaOffset = format == ARGB32 ? 0 : 3;
+
+		for (i in 0...256)
+			data[i * 4 + alphaOffset] = __strengthen(i, strength);
+
+		var buffer = new ImageBuffer(data, 256, 1, 32, format);
+		buffer.premultiplied = premultiplied;
+		var palette = new Image(buffer);
+		colorTransform(palette, palette.rect, colorMatrix);
+		return data;
+	}
+	#end
+
+	private static inline function __strengthen(value:Int, strength:Float):Int
+	{
+		var alpha = value * strength;
+		return alpha >= 0xFF ? 0xFF : (alpha <= 0 ? 0 : Std.int(alpha));
+	}
+
 	public static function gaussianBlur(image:Image, sourceImage:Image, sourceRect:Rectangle, destPoint:Vector2, blurX:Float = 4, blurY:Float = 4,
 			quality:Int = 1, strength:Float = 1, color:Null<Int> = null):Image
 	{
@@ -731,14 +793,12 @@ class ImageDataUtil
 			// as in Flash, the blurred alpha is multiplied by the strength, over the pixels StackBlur wrote
 			var data = image.data;
 			var alphaOffset = image.buffer.format == ARGB32 ? 0 : 3;
-			var end = Std.int(Math.min(Std.int(sourceRect.width) * Std.int(sourceRect.height) * 4, data.length));
+			var end = __isWholeBuffer(image) ? data.length : Std.int(Math.min(Std.int(sourceRect.width) * Std.int(sourceRect.height) * 4, data.length));
 			var i = alphaOffset;
-			var alpha:Float;
 
 			while (i < end)
 			{
-				alpha = data[i] * strength;
-				data[i] = alpha >= 0xFF ? 0xFF : (alpha <= 0 ? 0 : Std.int(alpha));
+				data[i] = __strengthen(data[i], strength);
 				i += 4;
 			}
 		}

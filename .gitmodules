@@ -58,3 +58,7 @@
 	path = project/lib/bimg
 	url = https://github.com/bkaradzic/bimg.git
 	shallow = true
+[submodule "project/lib/libdeflate"]
+	path = project/lib/libdeflate
+	url = https://github.com/ebiggers/libdeflate
+	shallow = true

@@ -22,7 +22,12 @@ namespace lime
 			return false;
 		}
 
-		SDL_Surface *surface = IMG_LoadJPG_IO((SDL_IOStream *)file->handle);
+		SDL_Surface *surface;
+
+		{
+			FileBlocking blocking(file);
+			surface = IMG_LoadJPG_IO((SDL_IOStream *)file->handle);
+		}
 
 		if (!surface)
 		{

@@ -4,6 +4,11 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- PNG images decode about twice as fast on native targets, with `libdeflate` for the compressed data and SSE2 or NEON code for the filters, straight into the image instead of through two more copies of it. Interlaced, 16-bit and damaged files still go through SDL_image, so every file gives the same pixels as before.
+- Writing a PNG tests a sample of the picture to choose between no filter and the best filter of each row, and leaves out the alpha of opaque pictures. Photo-like pictures such as screenshots are written up to 4x faster and are smaller.
+- Loading a PNG, JPEG or WebP image no longer holds the garbage collector: the other threads can collect while a big image is being decoded in the background, instead of freezing until it is done.
+- Added `ImageDataUtil.glow`, used by the glow and drop shadow filters of OpenFL: it blurs only the alpha and writes the color, strength and transparency in the same pass, about 7x faster than the blur followed by `colorTransform`, with the same result. The blur of the four channels is about 2x faster too.
+- Blurring part of an image, or a shadow with an offset, no longer treats the picture as if it were narrower, which mixed pixels of the wrong columns. `Image.copyPixels` does nothing when the area falls fully outside the image.
 - `haxe.Timer.stamp` is not inlined in cppia hosts and scripts, so compiled scripts that measure time no longer depend on `lime.system.System`.
 - Fixed the application closing when it opened a damaged GIF or animated WebP, with `AnimationDecoder` or `Image`. SDL_image kept calling itself until the stack overflowed. These files now return `null` like any other damaged picture.
 - Merged the latest FunkinCrew/lime changes: newer SDL and miniaudio, gamepad rumble on HTML5, and the Android rotation read from the display instead of the accelerometer.

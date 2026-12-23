@@ -1,5 +1,6 @@
 #include <graphics/utils/ImageDataUtil.h>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 static uint32_t alpha16[256];
@@ -377,159 +378,169 @@ void lime_image_util_blend (uint8_t* dest, int destStride, int destOffset, int d
 static const int stackBlurMul[] = {1,171,205,293,57,373,79,137,241,27,391,357,41,19,283,265,497,469,443,421,25,191,365,349,335,161,155,149,9,278,269,261,505,245,475,231,449,437,213,415,405,395,193,377,369,361,353,345,169,331,325,319,313,307,301,37,145,285,281,69,271,267,263,259,509,501,493,243,479,118,465,459,113,446,55,435,429,423,209,413,51,403,199,393,97,3,379,375,371,367,363,359,355,351,347,43,85,337,333,165,327,323,5,317,157,311,77,305,303,75,297,294,73,289,287,71,141,279,277,275,68,135,67,133,33,262,260,129,511,507,503,499,495,491,61,121,481,477,237,235,467,232,115,457,227,451,7,445,221,439,218,433,215,427,425,211,419,417,207,411,409,203,202,401,399,396,197,49,389,387,385,383,95,189,47,187,93,185,23,183,91,181,45,179,89,177,11,175,87,173,345,343,341,339,337,21,167,83,331,329,327,163,81,323,321,319,159,79,315,313,39,155,309,307,153,305,303,151,75,299,149,37,295,147,73,291,145,289,287,143,285,71,141,281,35,279,139,69,275,137,273,17,271,135,269,267,133,265,33,263,131,261,130,259,129,257,1};
 static const int stackBlurShg[] = {0,9,10,11,9,12,10,11,12,9,13,13,10,9,13,13,14,14,14,14,10,13,14,14,14,13,13,13,9,14,14,14,15,14,15,14,15,15,14,15,15,15,14,15,15,15,15,15,14,15,15,15,15,15,15,12,14,15,15,13,15,15,15,15,16,16,16,15,16,14,16,16,14,16,13,16,16,16,15,16,13,16,15,16,14,9,16,16,16,16,16,16,16,16,16,13,14,16,16,15,16,16,10,16,15,16,14,16,16,14,16,16,14,16,16,14,15,16,16,16,14,15,14,15,13,16,16,15,17,17,17,17,17,17,14,15,17,17,16,16,17,16,15,17,16,17,11,17,16,17,16,17,16,17,17,16,17,17,16,17,17,16,16,17,17,17,16,14,17,17,17,17,15,16,14,16,15,16,13,16,15,16,14,16,15,16,12,16,15,16,17,17,17,17,17,13,16,15,17,17,17,16,15,17,17,17,16,15,17,17,14,16,17,17,16,17,17,16,15,17,16,14,17,16,15,17,16,17,17,16,17,15,16,17,14,17,16,15,17,16,17,13,17,16,17,17,16,17,14,17,16,17,16,17,16,17,9};
 
-int lime_image_util_stack_blur (uint8_t* px, int w, int h, int radiusX, int radiusY, int iterations) {
+#if defined(__GNUC__) && !defined(__clang__)
+#define LIME_VECTORIZE __attribute__((optimize("O3")))
+#else
+#define LIME_VECTORIZE
+#endif
 
-	int stackR[1024], stackG[1024], stackB[1024], stackA[1024];
-	int tableSize = (int)(sizeof (stackBlurMul) / sizeof (stackBlurMul[0]));
-	int divx, divy, w1, h1, rxp1, ryp1;
-	unsigned int mtx, stx, mty, sty;
-	int x, y, i, p, yp, yi, yw, sx, si;
-	int r, g, b, a, pr, pg, pb, pa;
+static void blurRow (const uint8_t* src, uint8_t* dest, int width, int radius, unsigned int mul, unsigned int shift) {
+
+	const int last = width - 1;
+	const int startEnd = radius * 2 < last ? radius * 2 : last;
+	unsigned int sum = (unsigned int)(radius + 1) * src[0];
+	int x;
+
+	for (x = 1; x <= radius; x++) sum += src[x < last ? x : last];
+
+	dest[0] = (uint8_t)((sum * mul) >> shift);
+	sum += src[radius + 1 < last ? radius + 1 : last];
+	sum -= src[radius < last ? radius : last];
+
+	for (x = 1; x <= startEnd; x++) {
+
+		const int in = x + radius + 1;
+		const int out = x - 1 - radius;
+		dest[x] = (uint8_t)((sum * mul) >> shift);
+		sum += src[in < last ? in : last];
+		sum -= src[out > 0 ? out : 0];
+
+	}
+
+	for (; x + radius + 1 < width; x++) {
+
+		dest[x] = (uint8_t)((sum * mul) >> shift);
+		sum += src[x + radius + 1];
+		sum -= src[x - radius];
+
+	}
+
+	for (; x < width; x++) {
+
+		dest[x] = (uint8_t)((sum * mul) >> shift);
+		sum += src[last];
+		sum -= src[x - radius];
+
+	}
+
+}
+
+LIME_VECTORIZE static void blurColumns (const uint8_t* src, uint8_t* dest, int width, int height, int radius, unsigned int mul, unsigned int shift, unsigned int* sums) {
+
+	const int last = height - 1;
+	int x, y;
+
+	for (x = 0; x < width; x++) sums[x] = (unsigned int)(radius + 1) * src[x];
+
+	for (y = 1; y <= radius; y++) {
+
+		const uint8_t* row = src + (size_t)(y < last ? y : last) * width;
+		for (x = 0; x < width; x++) sums[x] += row[x];
+
+	}
+
+	for (y = 0; y < height; y++) {
+
+		const uint8_t* in = src + (size_t)(y + radius + 1 < last ? y + radius + 1 : last) * width;
+		const uint8_t* out = src + (size_t)(y - radius > 0 ? y - radius : 0) * width;
+		uint8_t* line = dest + (size_t)y * width;
+
+		for (x = 0; x < width; x++) line[x] = (uint8_t)((sums[x] * mul) >> shift);
+		for (x = 0; x < width; x++) sums[x] += (unsigned int)in[x] - (unsigned int)out[x];
+
+	}
+
+}
+
+static void blurRowRGBA (const uint8_t* src, uint8_t* dest, int width, int radius, unsigned int mul, unsigned int shift) {
+
+	const int last = width - 1;
+	unsigned int r = 0, g = 0, b = 0, a = 0;
+	int x;
+
+	for (x = -radius; x <= radius; x++) {
+
+		const uint8_t* p = src + (x < 0 ? 0 : (x < last ? x : last)) * 4;
+		r += p[0];
+		g += p[1];
+		b += p[2];
+		a += p[3];
+
+	}
+
+	for (x = 0; x < width; x++) {
+
+		const int in = x + radius + 1;
+		int out = x > radius * 2 ? x - radius : (x == 0 ? radius : x - 1 - radius);
+		const uint8_t *next, *old;
+
+		if (out < 0) out = 0;
+		next = src + (in < last ? in : last) * 4;
+		old = src + (out < last ? out : last) * 4;
+
+		dest[0] = (uint8_t)((r * mul) >> shift);
+		dest[1] = (uint8_t)((g * mul) >> shift);
+		dest[2] = (uint8_t)((b * mul) >> shift);
+		dest[3] = (uint8_t)((a * mul) >> shift);
+		dest += 4;
+
+		r += (unsigned int)next[0] - (unsigned int)old[0];
+		g += (unsigned int)next[1] - (unsigned int)old[1];
+		b += (unsigned int)next[2] - (unsigned int)old[2];
+		a += (unsigned int)next[3] - (unsigned int)old[3];
+
+	}
+
+}
+
+int lime_image_util_stack_blur (uint8_t* px, int width, int height, int radiusX, int radiusY, int iterations) {
+
+	const int tableSize = (int)(sizeof (stackBlurMul) / sizeof (stackBlurMul[0]));
+	const size_t stride = (size_t)width * 4;
+	uint8_t *memory, *back;
+	size_t pixels, i;
+	int x, y;
 
 	if (radiusX >= tableSize) radiusX = tableSize - 1;
 	if (radiusY >= tableSize) radiusY = tableSize - 1;
-	if (radiusX < 0 || radiusY < 0 || w <= 0 || h <= 0) return 0;
+	if (radiusX < 0 || radiusY < 0 || width <= 0 || height <= 0) return 0;
 	if (iterations < 1) iterations = 1;
 	if (iterations > 3) iterations = 3;
 
-	divx = radiusX + radiusX + 1;
-	divy = radiusY + radiusY + 1;
-	w1 = w - 1;
-	h1 = h - 1;
-	rxp1 = radiusX + 1;
-	ryp1 = radiusY + 1;
-	mtx = (unsigned int)stackBlurMul[radiusX];
-	stx = (unsigned int)stackBlurShg[radiusX];
-	mty = (unsigned int)stackBlurMul[radiusY];
-	sty = (unsigned int)stackBlurShg[radiusY];
+	pixels = (size_t)width * height;
+	memory = (uint8_t*)malloc (sizeof (unsigned int) * stride + pixels * 4);
+	if (!memory) return 0;
+	back = memory + sizeof (unsigned int) * stride;
 
-	while (iterations > 0) {
+	while (iterations-- > 0) {
 
-		iterations--;
-		yw = yi = 0;
-		p = 0;
+		for (y = 0; y < height; y++) {
 
-		for (y = h; y > 0; y--) {
-
-			r = rxp1 * (pr = px[yi]);
-			g = rxp1 * (pg = px[yi + 1]);
-			b = rxp1 * (pb = px[yi + 2]);
-			a = rxp1 * (pa = px[yi + 3]);
-			sx = 0;
-
-			for (i = rxp1; i > -1; i--) {
-
-				stackR[sx] = pr; stackG[sx] = pg; stackB[sx] = pb; stackA[sx] = pa;
-				sx = (sx + 1) % divx;
-
-			}
-
-			for (i = 1; i < rxp1; i++) {
-
-				p = yi + ((w1 < i ? w1 : i) << 2);
-				r += (stackR[sx] = px[p]);
-				g += (stackG[sx] = px[p + 1]);
-				b += (stackB[sx] = px[p + 2]);
-				a += (stackA[sx] = px[p + 3]);
-				sx = (sx + 1) % divx;
-
-			}
-
-			si = 0;
-
-			for (x = 0; x < w; x++) {
-
-				px[yi++] = (uint8_t)(((unsigned int)r * mtx) >> stx);
-				px[yi++] = (uint8_t)(((unsigned int)g * mtx) >> stx);
-				px[yi++] = (uint8_t)(((unsigned int)b * mtx) >> stx);
-				px[yi++] = (uint8_t)(((unsigned int)a * mtx) >> stx);
-				p = x + radiusX + 1;
-				p = (yw + (p < w1 ? p : w1)) << 2;
-				{ int v = px[p]; r -= stackR[si] - v; stackR[si] = v; }
-				{ int v = px[p + 1]; g -= stackG[si] - v; stackG[si] = v; }
-				{ int v = px[p + 2]; b -= stackB[si] - v; stackB[si] = v; }
-				{ int v = px[p + 3]; a -= stackA[si] - v; stackA[si] = v; }
-				si = (si + 1) % divx;
-
-			}
-
-			yw += w;
+			blurRowRGBA (px + (size_t)y * stride, back + (size_t)y * stride, width, radiusX, (unsigned int)stackBlurMul[radiusX], (unsigned int)stackBlurShg[radiusX]);
 
 		}
 
-		for (x = 0; x < w; x++) {
+		blurColumns (back, px, width * 4, height, radiusY, (unsigned int)stackBlurMul[radiusY], (unsigned int)stackBlurShg[radiusY], (unsigned int*)memory);
 
-			int sy = 0;
-			yi = x << 2;
-			r = ryp1 * (pr = px[yi]);
-			g = ryp1 * (pg = px[yi + 1]);
-			b = ryp1 * (pb = px[yi + 2]);
-			a = ryp1 * (pa = px[yi + 3]);
+		for (i = 0; i < pixels; i++) {
 
-			for (i = 0; i < ryp1; i++) {
+			uint8_t* p = px + i * 4;
+			const int alpha = p[3];
 
-				stackR[sy] = pr; stackG[sy] = pg; stackB[sy] = pb; stackA[sy] = pa;
-				sy = (sy + 1) % divy;
+			if (alpha == 0) {
 
-			}
+				p[0] = p[1] = p[2] = 0;
 
-			yp = h1 > 0 ? w : 0;
+			} else if (iterations == 0 && alpha < 255) {
 
-			for (i = 1; i < radiusY + 1; i++) {
+				const double f = 255.0 / alpha;
 
-				yi = (yp + x) << 2;
-				r += (stackR[sy] = px[yi]);
-				g += (stackG[sy] = px[yi + 1]);
-				b += (stackB[sy] = px[yi + 2]);
-				a += (stackA[sy] = px[yi + 3]);
-				sy = (sy + 1) % divy;
-				if (i < h1) yp += w;
+				for (x = 0; x < 3; x++) {
 
-			}
-
-			yi = x;
-			si = 0;
-
-			for (y = 0; y < h; y++) {
-
-				p = yi << 2;
-				pa = (int)(((unsigned int)a * mty) >> sty);
-				px[p + 3] = (uint8_t)pa;
-
-				if (pa > 0) {
-
-					if (iterations > 0) {
-
-						px[p] = (uint8_t)(((unsigned int)r * mty) >> sty);
-						px[p + 1] = (uint8_t)(((unsigned int)g * mty) >> sty);
-						px[p + 2] = (uint8_t)(((unsigned int)b * mty) >> sty);
-
-					} else {
-
-						double f = 255.0 / pa;
-						pr = (int)((((unsigned int)r * mty) >> sty) * f);
-						pg = (int)((((unsigned int)g * mty) >> sty) * f);
-						pb = (int)((((unsigned int)b * mty) >> sty) * f);
-						px[p] = (uint8_t)(pr > 255 ? 255 : pr);
-						px[p + 1] = (uint8_t)(pg > 255 ? 255 : pg);
-						px[p + 2] = (uint8_t)(pb > 255 ? 255 : pb);
-
-					}
-
-				} else {
-
-					px[p] = px[p + 1] = px[p + 2] = 0;
+					const int value = (int)(p[x] * f);
+					p[x] = (uint8_t)(value > 255 ? 255 : value);
 
 				}
-
-				p = y + ryp1;
-				p = (x + ((p < h1 ? p : h1) * w)) << 2;
-				{ int v = px[p]; r -= stackR[si] - v; stackR[si] = v; }
-				{ int v = px[p + 1]; g -= stackG[si] - v; stackG[si] = v; }
-				{ int v = px[p + 2]; b -= stackB[si] - v; stackB[si] = v; }
-				{ int v = px[p + 3]; a -= stackA[si] - v; stackA[si] = v; }
-				si = (si + 1) % divy;
-				yi += w;
 
 			}
 
@@ -537,6 +548,50 @@ int lime_image_util_stack_blur (uint8_t* px, int w, int h, int radiusX, int radi
 
 	}
 
+	free (memory);
+	return 1;
+
+}
+
+int lime_image_util_blur_alpha (uint8_t* px, int width, int height, int alphaOffset, int radiusX, int radiusY, int iterations, const uint8_t* palette) {
+
+	const int tableSize = (int)(sizeof (stackBlurMul) / sizeof (stackBlurMul[0]));
+	uint8_t *memory, *front, *back;
+	uint32_t colors[256];
+	size_t pixels, i;
+	int y;
+
+	if (!px || !palette || radiusX < 0 || radiusY < 0 || width <= 0 || height <= 0) return 0;
+	if (radiusX >= tableSize) radiusX = tableSize - 1;
+	if (radiusY >= tableSize) radiusY = tableSize - 1;
+	if (iterations < 1) iterations = 1;
+	if (iterations > 3) iterations = 3;
+
+	pixels = (size_t)width * height;
+	memory = (uint8_t*)malloc (sizeof (unsigned int) * width + pixels * 2);
+	if (!memory) return 0;
+
+	front = memory + sizeof (unsigned int) * width;
+	back = front + pixels;
+	memcpy (colors, palette, sizeof (colors));
+
+	for (i = 0; i < pixels; i++) front[i] = px[i * 4 + alphaOffset];
+
+	while (iterations-- > 0) {
+
+		for (y = 0; y < height; y++) {
+
+			blurRow (front + (size_t)y * width, back + (size_t)y * width, width, radiusX, (unsigned int)stackBlurMul[radiusX], (unsigned int)stackBlurShg[radiusX]);
+
+		}
+
+		blurColumns (back, front, width, height, radiusY, (unsigned int)stackBlurMul[radiusY], (unsigned int)stackBlurShg[radiusY], (unsigned int*)memory);
+
+	}
+
+	for (i = 0; i < pixels; i++) memcpy (px + i * 4, &colors[front[i]], 4);
+
+	free (memory);
 	return 1;
 
 }

@@ -1,5 +1,6 @@
 #include <climits>
 #include <graphics/format/PNG.h>
+#include <graphics/format/PNGReader.h>
 #include <graphics/ImageBuffer.h>
 #include <graphics/PixelFormat.h>
 #include <SDL3/SDL.h>
@@ -9,6 +10,50 @@
 
 namespace lime
 {
+
+	static bool DecodeWithReader(File *file, ImageBuffer *imageBuffer)
+	{
+		SDL_IOStream *stream = (SDL_IOStream *)file->handle;
+		const Sint64 start = SDL_TellIO(stream);
+		const Sint64 size = SDL_GetIOSize(stream);
+
+		if (start < 0 || size <= start || size - start > INT_MAX)
+		{
+			return false;
+		}
+
+		const size_t length = (size_t)(size - start);
+		const unsigned char *memory = (const unsigned char *)SDL_GetPointerProperty(SDL_GetIOProperties(stream), SDL_PROP_IOSTREAM_MEMORY_POINTER, NULL);
+
+		if (memory)
+		{
+			return PNGReader::Decode(memory + start, length, imageBuffer);
+		}
+
+		unsigned char *data = (unsigned char *)SDL_malloc(length);
+
+		if (!data)
+		{
+			return false;
+		}
+
+		bool success;
+
+		{
+			FileBlocking blocking(file);
+			success = SDL_ReadIO(stream, data, length) == length;
+		}
+
+		success = success && PNGReader::Decode(data, length, imageBuffer);
+		SDL_free(data);
+
+		if (!success)
+		{
+			SDL_SeekIO(stream, start, SDL_IO_SEEK_SET);
+		}
+
+		return success;
+	}
 
 	bool PNG::Decode(File *file, ImageBuffer *imageBuffer)
 	{
@@ -22,7 +67,17 @@ namespace lime
 			return false;
 		}
 
-		SDL_Surface *surface = IMG_LoadPNG_IO((SDL_IOStream *)file->handle);
+		if (DecodeWithReader(file, imageBuffer))
+		{
+			return true;
+		}
+
+		SDL_Surface *surface;
+
+		{
+			FileBlocking blocking(file);
+			surface = IMG_LoadPNG_IO((SDL_IOStream *)file->handle);
+		}
 
 		if (!surface)
 		{
@@ -105,6 +160,22 @@ namespace lime
 
 	bool PNG::Encode(ImageBuffer *imageBuffer, Bytes *bytes)
 	{
+		if (!bytes)
+		{
+			return false;
+		}
+
+		size_t length = 0;
+		unsigned char *file = PNGReader::Encode(imageBuffer->data->buffer->b, imageBuffer->width, imageBuffer->height, imageBuffer->Stride(), 6, &length);
+
+		if (file)
+		{
+			bytes->Resize((int)length);
+			memcpy(bytes->b, file, length);
+			free(file);
+			return true;
+		}
+
 		SDL_Surface *surface = SDL_CreateSurfaceFrom(imageBuffer->width, imageBuffer->height, SDL_PIXELFORMAT_RGBA32, imageBuffer->data->buffer->b, imageBuffer->Stride());
 
 		if (!surface)

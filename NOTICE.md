@@ -19,6 +19,9 @@ This product bundles libjpeg 6b, which is available under a
 This product bundles libogg 1.3.6, which is available under a
 "BSD" license. For details, see [project/lib/ogg/](project/lib).
 
+This product bundles libdeflate 1.26, which is available under an
+"MIT" license. For details, see [project/lib/libdeflate/](project/lib).
+
 This product bundles LZMA SDK 4.65, which is available under
 public domain. For details, see [project/lib/lzma/](project/lzma).
 

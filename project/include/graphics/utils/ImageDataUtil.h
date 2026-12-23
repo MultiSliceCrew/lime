@@ -15,6 +15,7 @@ void lime_image_util_color_transform (uint8_t* data, int stride, int offset, int
 void lime_image_util_convert (uint8_t* dest, int destStride, int destOffset, int destFormat, int destPremultiplied, const uint8_t* source, int sourceStride, int sourceOffset, int sourceFormat, int sourcePremultiplied, int width, int height);
 void lime_image_util_blend (uint8_t* dest, int destStride, int destOffset, int destFormat, int destPremultiplied, const uint8_t* source, int sourceStride, int sourceOffset, int sourceFormat, int sourcePremultiplied, int width, int height);
 int lime_image_util_stack_blur (uint8_t* data, int width, int height, int radiusX, int radiusY, int iterations);
+int lime_image_util_blur_alpha (uint8_t* data, int width, int height, int alphaOffset, int radiusX, int radiusY, int iterations, const uint8_t* palette);
 
 #ifdef __cplusplus
 }

@@ -28,7 +28,12 @@ namespace lime
 			return false;
 		}
 
-		SDL_Surface *surface = IMG_LoadWEBP_IO((SDL_IOStream *)file->handle);
+		SDL_Surface *surface;
+
+		{
+			FileBlocking blocking(file);
+			surface = IMG_LoadWEBP_IO((SDL_IOStream *)file->handle);
+		}
 
 		if (!surface)
 		{
