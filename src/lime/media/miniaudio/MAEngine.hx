@@ -126,6 +126,13 @@ abstract MAEngine(CFFIPointer) from CFFIPointer to CFFIPointer
 		#end
 	}
 
+	public function apply_together(sounds:Array<MASound>, seconds:Array<Float>, starts:Array<Int>, leader:MASound = null):Void
+	{
+		#if (lime_cffi && lime_miniaudio && !macro)
+		NativeCFFI.lime_ma_engine_apply_together(this, sounds, seconds, starts, leader);
+		#end
+	}
+
 	public function get_latency():Float
 	{
 		#if (lime_cffi && lime_miniaudio && !macro)

@@ -2,6 +2,11 @@
 #include <system/CFFIPointer.h>
 #include <utils/Bytes.h>
 #include <utils/File.h>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <mutex>
+#include <vector>
 
 // MiniAudio Implementation
 #ifdef LIME_MINIAUDIO_WITH_SDL3
@@ -1558,9 +1563,75 @@ namespace lime
 		return ma_reverb_node_get_mode((ma_reverb_node *)val_data(pReverbNode));
 	}
 
+	struct ma_engine_state : public ma_engine
+	{
+		std::mutex mixing;
+		std::atomic<ma_uint32> sequence{0};
+		std::atomic<ma_uint32> callbacks{0};
+		std::atomic<double> offset{0.0};
+		std::atomic<double> mixed{0.0};
+		std::atomic<double> period{0.0};
+	};
+
+	static double ma_engine_steady_seconds()
+	{
+		return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+	}
+
+	static void ma_engine_state_advance(ma_engine_state *state, double begun, ma_uint32 frameCount)
+	{
+		const double sampleRate = (double)ma_engine_get_sample_rate(state);
+
+		if (sampleRate <= 0.0)
+		{
+			return;
+		}
+
+		const double length = frameCount / sampleRate;
+		const double mixed = (double)ma_engine_get_time_in_pcm_frames(state) / sampleRate;
+		const double measured = mixed - begun;
+		const ma_uint32 count = state->callbacks.load(std::memory_order_relaxed);
+		const double current = state->offset.load(std::memory_order_relaxed);
+		const double known = state->period.load(std::memory_order_relaxed);
+
+		if (count == 0 || std::fabs(measured - current) > (std::max)(0.05, known * 4.0))
+		{
+			state->offset.store(measured, std::memory_order_relaxed);
+			state->period.store(length, std::memory_order_relaxed);
+			state->callbacks.store(1, std::memory_order_relaxed);
+		}
+		else
+		{
+			const double weight = (std::max)(1.0 / (count + 1.0), 1.0 - std::exp(-length / 0.4));
+
+			state->offset.store(current + (measured - current) * weight, std::memory_order_relaxed);
+			state->period.store(known + (length - known) * weight, std::memory_order_relaxed);
+			state->callbacks.store(count + 1, std::memory_order_relaxed);
+		}
+
+		state->mixed.store(mixed, std::memory_order_relaxed);
+	}
+
+	static void ma_engine_state_on_data(ma_device *pDevice, void *pFramesOut, const void *pFramesIn, ma_uint32 frameCount)
+	{
+		ma_engine_state *state = static_cast<ma_engine_state *>((ma_engine *)pDevice->pUserData);
+
+		const double begun = ma_engine_steady_seconds();
+
+		std::lock_guard<std::mutex> guard(state->mixing);
+
+		state->sequence.fetch_add(1, std::memory_order_acq_rel);
+
+		ma_engine_read_pcm_frames(state, pFramesOut, frameCount, NULL);
+
+		ma_engine_state_advance(state, begun, frameCount);
+
+		state->sequence.fetch_add(1, std::memory_order_release);
+	}
+
 	void gc_ma_engine(value handle)
 	{
-		ma_engine *engine = (ma_engine *)val_data(handle);
+		ma_engine_state *engine = static_cast<ma_engine_state *>((ma_engine *)val_data(handle));
 
 		if (engine)
 		{
@@ -1626,10 +1697,30 @@ namespace lime
 		config.noDevice = val_bool(val_field(pConfig, val_id("noDevice")));
 		config.noClip = val_bool(val_field(pConfig, val_id("noClip")));
 
-		ma_engine *engine = new ma_engine();
+		const bool autoStart = !config.noAutoStart && !config.noDevice;
+
+		config.noAutoStart = MA_TRUE;
+
+		ma_engine_state *engine = new ma_engine_state();
 
 		if (ma_engine_init(&config, engine) != MA_SUCCESS)
 		{
+			delete engine;
+
+			return alloc_null();
+		}
+
+		ma_device *device = ma_engine_get_device(engine);
+
+		if (device)
+		{
+			device->onData = ma_engine_state_on_data;
+		}
+
+		if (autoStart && ma_engine_start(engine) != MA_SUCCESS)
+		{
+			ma_engine_uninit(engine);
+
 			delete engine;
 
 			return alloc_null();
@@ -1669,12 +1760,12 @@ namespace lime
 		}
 #endif
 
-		return CFFIPointer(engine, gc_ma_engine);
+		return CFFIPointer((ma_engine *)engine, gc_ma_engine);
 	}
 
 	void lime_ma_engine_uninit(value pEngine)
 	{
-		ma_engine *engine = (ma_engine *)val_data(pEngine);
+		ma_engine_state *engine = static_cast<ma_engine_state *>((ma_engine *)val_data(pEngine));
 
 		if (engine)
 		{
@@ -1868,6 +1959,12 @@ namespace lime
 		ma_gc_root_state *atEnd;
 		ma_sound_tap_list preTaps;
 		ma_sound_tap_list postTaps;
+		ma_uint32 sampleRate = 0;
+		ma_uint32 startSequence = 0;
+		double startSeconds = 0.0;
+		double anchorSeconds = 0.0;
+		double anchorMixed = 0.0;
+		bool anchored = false;
 	};
 
 	static void ma_sound_tap_list_write(ma_sound_tap_list *tapList, const float *pFrames, ma_uint64 frameCount)
@@ -2197,14 +2294,182 @@ namespace lime
 		return CFFIPointer(ma_sound_get_data_source((ma_sound *)val_data(pSound)), NULL);
 	}
 
+	static ma_sound_notifications_data *ma_sound_get_state(ma_sound *sound)
+	{
+		return sound && sound->pDataSource ? (ma_sound_notifications_data *)sound->notifications.pUserData : NULL;
+	}
+
+	static ma_uint32 ma_sound_get_source_rate(ma_sound *sound, ma_sound_notifications_data *data)
+	{
+		if (data->sampleRate == 0)
+		{
+			ma_format format;
+			ma_uint32 channels;
+			ma_uint32 sampleRate = 0;
+
+			if (ma_sound_get_data_format(sound, &format, &channels, &sampleRate, NULL, 0) == MA_SUCCESS)
+			{
+				data->sampleRate = sampleRate;
+			}
+		}
+
+		return data->sampleRate;
+	}
+
+	static double ma_sound_get_exact_cursor(ma_sound *sound, ma_sound_notifications_data *data)
+	{
+		const ma_uint32 sampleRate = ma_sound_get_source_rate(sound, data);
+
+		ma_uint64 cursor = 0;
+
+		if (sampleRate == 0 || ma_sound_get_cursor_in_pcm_frames(sound, &cursor) != MA_SUCCESS)
+		{
+			return 0.0;
+		}
+
+		return (double)cursor / sampleRate;
+	}
+
+	static void ma_sound_reset_clock(ma_sound *sound)
+	{
+		ma_sound_notifications_data *data = ma_sound_get_state(sound);
+
+		if (data)
+		{
+			data->anchored = false;
+			data->startSequence = static_cast<ma_engine_state *>(ma_sound_get_engine(sound))->sequence.load(std::memory_order_acquire);
+			data->startSeconds = ma_sound_get_exact_cursor(sound, data);
+		}
+	}
+
 	int lime_ma_sound_start(value pSound)
 	{
-		return ma_sound_start((ma_sound *)val_data(pSound));
+		ma_sound *sound = (ma_sound *)val_data(pSound);
+
+		const ma_result result = ma_sound_start(sound);
+
+		ma_sound_reset_clock(sound);
+
+		return result;
 	}
 
 	int lime_ma_sound_stop(value pSound)
 	{
 		return ma_sound_stop((ma_sound *)val_data(pSound));
+	}
+
+	void lime_ma_engine_apply_together(value pEngine, value pSounds, value pSeconds, value pStarts, value pLeader)
+	{
+		ma_engine_state *engine = static_cast<ma_engine_state *>((ma_engine *)val_data(pEngine));
+
+		if (!engine)
+		{
+			return;
+		}
+
+		const int count = val_array_size(pSounds);
+
+		ma_sound *leader = val_is_null(pLeader) ? NULL : (ma_sound *)val_data(pLeader);
+
+		std::vector<ma_sound *> sounds(count);
+		std::vector<double> seconds(count);
+		std::vector<int> starts(count);
+
+		for (int i = 0; i < count; i++)
+		{
+			sounds[i] = (ma_sound *)val_data(val_array_i(pSounds, i));
+			seconds[i] = val_number(val_array_i(pSeconds, i));
+			starts[i] = val_int(val_array_i(pStarts, i));
+		}
+
+		{
+			std::lock_guard<std::mutex> guard(engine->mixing);
+
+			ma_sound_notifications_data *leaderData = ma_sound_get_state(leader);
+
+			const double position = leaderData ? ma_sound_get_exact_cursor(leader, leaderData) : -1.0;
+
+			for (int i = 0; i < count; i++)
+			{
+				ma_sound_notifications_data *data = ma_sound_get_state(sounds[i]);
+
+				if (!data)
+				{
+					continue;
+				}
+
+				const double target = position >= 0.0 && sounds[i] != leader ? position + seconds[i] : seconds[i];
+				const ma_uint32 sampleRate = ma_sound_get_source_rate(sounds[i], data);
+
+				if (target >= 0.0 && sampleRate > 0)
+				{
+					ma_sound_seek_to_pcm_frame(sounds[i], (ma_uint64)(target * sampleRate + 0.5));
+				}
+
+				if (starts[i])
+				{
+					ma_sound_start(sounds[i]);
+				}
+
+				ma_sound_reset_clock(sounds[i]);
+			}
+		}
+	}
+
+	double lime_ma_sound_get_smooth_cursor_in_seconds(value pSound)
+	{
+		ma_sound *sound = (ma_sound *)val_data(pSound);
+		ma_sound_notifications_data *data = ma_sound_get_state(sound);
+
+		if (!data)
+		{
+			return 0.0;
+		}
+
+		ma_engine_state *engine = static_cast<ma_engine_state *>(ma_sound_get_engine(sound));
+
+		const double exact = ma_sound_get_exact_cursor(sound, data);
+
+		if (!ma_sound_is_playing(sound) || engine->callbacks.load(std::memory_order_relaxed) == 0 || ma_atomic_load_64(&sound->seekTarget) != MA_SEEK_TARGET_NONE)
+		{
+			return exact;
+		}
+
+		const ma_uint32 before = engine->sequence.load(std::memory_order_acquire);
+
+		if ((before & 1) == 0)
+		{
+			const double cursor = ma_sound_get_exact_cursor(sound, data);
+			const double mixed = engine->mixed.load(std::memory_order_relaxed);
+
+			std::atomic_thread_fence(std::memory_order_acquire);
+
+			if (engine->sequence.load(std::memory_order_relaxed) == before)
+			{
+				if (before - data->startSequence < 2)
+				{
+					return exact;
+				}
+
+				data->anchorSeconds = cursor;
+				data->anchorMixed = mixed;
+				data->anchored = true;
+			}
+		}
+
+		if (!data->anchored)
+		{
+			return exact;
+		}
+
+		const double period = engine->period.load(std::memory_order_relaxed);
+		const double now = ma_engine_steady_seconds() + engine->offset.load(std::memory_order_relaxed) - period * 0.5;
+		const double reach = (std::max)(period * 2.0, 0.02);
+		const double latest = engine->mixed.load(std::memory_order_relaxed);
+		const double passed = (std::max)(latest - reach, (std::min)(now, latest + reach)) - data->anchorMixed;
+		const double position = data->anchorSeconds + passed * ma_sound_get_pitch(sound);
+
+		return data->anchorSeconds >= data->startSeconds ? (std::max)(position, data->startSeconds) : (std::max)(position, 0.0);
 	}
 
 	int lime_ma_sound_stop_with_fade_in_pcm_frames(value pSound, value fadeLength)
@@ -2269,7 +2534,16 @@ namespace lime
 
 	void lime_ma_sound_set_pitch(value pSound, double pitch)
 	{
-		ma_sound_set_pitch((ma_sound *)val_data(pSound), pitch);
+		ma_sound *sound = (ma_sound *)val_data(pSound);
+
+		ma_sound_set_pitch(sound, pitch);
+
+		ma_sound_notifications_data *data = ma_sound_get_state(sound);
+
+		if (data)
+		{
+			data->anchored = false;
+		}
 	}
 
 	double lime_ma_sound_get_pitch(value pSound)
@@ -2558,12 +2832,32 @@ namespace lime
 
 	int lime_ma_sound_seek_to_pcm_frame(value pSound, value frameIndex)
 	{
-		return ma_sound_seek_to_pcm_frame((ma_sound *)val_data(pSound), (ma_uint64)val_int64(frameIndex));
+		ma_sound *sound = (ma_sound *)val_data(pSound);
+
+		const ma_result result = ma_sound_seek_to_pcm_frame(sound, (ma_uint64)val_int64(frameIndex));
+
+		ma_sound_reset_clock(sound);
+
+		return result;
 	}
 
 	int lime_ma_sound_seek_to_second(value pSound, double seekPointInSeconds)
 	{
-		return ma_sound_seek_to_second((ma_sound *)val_data(pSound), seekPointInSeconds);
+		ma_sound *sound = (ma_sound *)val_data(pSound);
+		ma_sound_notifications_data *data = ma_sound_get_state(sound);
+
+		const ma_uint32 sampleRate = data ? ma_sound_get_source_rate(sound, data) : 0;
+
+		if (sampleRate == 0)
+		{
+			return ma_sound_seek_to_second(sound, seekPointInSeconds);
+		}
+
+		const ma_result result = ma_sound_seek_to_pcm_frame(sound, (ma_uint64)((std::max)(seekPointInSeconds, 0.0) * sampleRate + 0.5));
+
+		ma_sound_reset_clock(sound);
+
+		return result;
 	}
 
 	value lime_ma_sound_get_data_format(value pSound)
@@ -2616,6 +2910,14 @@ namespace lime
 
 	double lime_ma_sound_get_cursor_in_seconds(value pSound)
 	{
+		ma_sound *sound = (ma_sound *)val_data(pSound);
+		ma_sound_notifications_data *data = ma_sound_get_state(sound);
+
+		if (data && ma_sound_get_source_rate(sound, data) > 0)
+		{
+			return ma_sound_get_exact_cursor(sound, data);
+		}
+
 		float cursor = 0.0f;
 
 		ma_sound_get_cursor_in_seconds((ma_sound *)val_data(pSound), &cursor);
@@ -2748,6 +3050,7 @@ namespace lime
 	DEFINE_PRIME1(lime_ma_engine_get_channels);
 	DEFINE_PRIME1(lime_ma_engine_get_sample_rate);
 	DEFINE_PRIME1(lime_ma_engine_get_latency);
+	DEFINE_PRIME5v(lime_ma_engine_apply_together);
 	DEFINE_PRIME1(lime_ma_engine_start);
 	DEFINE_PRIME1(lime_ma_engine_stop);
 	DEFINE_PRIME2(lime_ma_engine_set_volume);
@@ -2845,6 +3148,7 @@ namespace lime
 	DEFINE_PRIME1(lime_ma_sound_get_cursor_in_pcm_frames);
 	DEFINE_PRIME1(lime_ma_sound_get_length_in_pcm_frames);
 	DEFINE_PRIME1(lime_ma_sound_get_cursor_in_seconds);
+	DEFINE_PRIME1(lime_ma_sound_get_smooth_cursor_in_seconds);
 	DEFINE_PRIME1(lime_ma_sound_get_length_in_seconds);
 	DEFINE_PRIME1(lime_ma_get_format_name);
 	DEFINE_PRIME1(lime_ma_get_bytes_per_sample);

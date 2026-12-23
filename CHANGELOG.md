@@ -4,6 +4,10 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Added `AudioManager.together`: every `AudioSource` played or moved inside it starts on the same sample. Sources started one after the other could be one audio block apart, up to 20 ms on some devices.
+- Added `AudioSource.syncTo`, which puts a source on the exact sample of another one that is playing, with an optional offset, instead of reading one position and writing the other while the music moves on.
+- Added `AudioSource.smoothTime`: the position of the music between audio blocks, with the same average as `currentTime` but moving evenly, for things on screen that follow the music. `currentTime` is exact to the sample now, it was rounded to a 32-bit float of seconds.
+- Android: `<config:android compress-native-libs="true" />` compresses the native libraries inside the APK. The download gets much smaller and the installed app a little bigger.
 - PNG images decode about twice as fast on native targets, with `libdeflate` for the compressed data and SSE2 or NEON code for the filters, straight into the image instead of through two more copies of it. Interlaced, 16-bit and damaged files still go through SDL_image, so every file gives the same pixels as before.
 - Writing a PNG tests a sample of the picture to choose between no filter and the best filter of each row, and leaves out the alpha of opaque pictures. Photo-like pictures such as screenshots are written up to 4x faster and are smaller.
 - Loading a PNG, JPEG or WebP image no longer holds the garbage collector: the other threads can collect while a big image is being decoded in the background, instead of freezing until it is done.

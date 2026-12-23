@@ -128,6 +128,15 @@ class AudioManager
 		#end
 	}
 
+	public static function together(action:Void->Void):Void
+	{
+		#if lime_miniaudio
+		lime._internal.backend.native.NativeAudioSource.together(action);
+		#else
+		action();
+		#end
+	}
+
 	public static function shutdown():Void
 	{
 		#if lime_miniaudio

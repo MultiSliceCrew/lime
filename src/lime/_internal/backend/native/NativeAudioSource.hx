@@ -17,6 +17,11 @@ import lime.media.miniaudio.MASoundConfig;
 @:access(lime.media.AudioBuffer)
 class NativeAudioSource
 {
+	private static var gathering:Int = 0;
+	private static var gathered:Array<NativeAudioSource> = [];
+
+	private var pendingStart:Bool = false;
+	private var pendingTime:Float = -1;
 	private var filters:Array<AudioFilter> = [];
 	private var preRingBuffers:Array<MAAudioRingBuffer> = [];
 	private var postRingBuffers:Array<MAAudioRingBuffer> = [];
@@ -29,8 +34,112 @@ class NativeAudioSource
 		this.parent = parent;
 	}
 
+	public static function together(action:Void->Void):Void
+	{
+		gathering++;
+
+		try
+		{
+			action();
+		}
+		catch (e:Dynamic)
+		{
+			finishGathering();
+
+			throw e;
+		}
+
+		finishGathering();
+	}
+
+	private static function finishGathering():Void
+	{
+		if (--gathering > 0)
+		{
+			return;
+		}
+
+		final sources:Array<NativeAudioSource> = gathered;
+
+		gathered = [];
+
+		final sounds:Array<MASound> = [];
+		final seconds:Array<Float> = [];
+		final starts:Array<Int> = [];
+
+		for (source in sources)
+		{
+			if (source.handle != null)
+			{
+				sounds.push(source.handle);
+				seconds.push(source.pendingTime < 0 ? -1 : source.pendingTime / 1000.0);
+				starts.push(source.pendingStart ? 1 : 0);
+			}
+
+			source.pendingStart = false;
+			source.pendingTime = -1;
+		}
+
+		if (sounds.length > 0 && AudioManager.engine != null)
+		{
+			AudioManager.engine.apply_together(sounds, seconds, starts);
+		}
+	}
+
+	private function gather():Void
+	{
+		if (!gathered.contains(this))
+		{
+			gathered.push(this);
+		}
+	}
+
+	private function forgetPending():Void
+	{
+		if (pendingStart || pendingTime >= 0)
+		{
+			pendingStart = false;
+			pendingTime = -1;
+			gathered.remove(this);
+		}
+	}
+
+	public function syncTo(leader:NativeAudioSource, offset:Float, start:Bool):Void
+	{
+		if (handle == null || leader == null || leader == this || leader.handle == null)
+		{
+			return;
+		}
+
+		if (gathering > 0 && (leader.pendingStart || leader.pendingTime >= 0))
+		{
+			setCurrentTime(leader.getCurrentTime() + offset);
+
+			if (start)
+			{
+				play();
+			}
+
+			return;
+		}
+
+		gathered.remove(this);
+
+		pendingStart = pendingStart || start;
+
+		if (AudioManager.engine != null)
+		{
+			AudioManager.engine.apply_together([handle], [offset / 1000.0], [pendingStart ? 1 : 0], leader.handle);
+		}
+
+		pendingStart = false;
+		pendingTime = -1;
+	}
+
 	public function dispose():Void
 	{
+		forgetPending();
+
 		if (handle != null)
 		{
 			handle.stop();
@@ -140,12 +249,26 @@ class NativeAudioSource
 	{
 		if (handle != null)
 		{
+			if (gathering > 0)
+			{
+				pendingStart = true;
+
+				gather();
+
+				return;
+			}
+
 			handle.start();
 		}
 	}
 
 	public function pause():Void
 	{
+		if (pendingStart)
+		{
+			pendingStart = false;
+		}
+
 		if (handle != null)
 		{
 			handle.stop();
@@ -154,6 +277,8 @@ class NativeAudioSource
 
 	public function stop():Void
 	{
+		forgetPending();
+
 		if (handle != null)
 		{
 			handle.stop();
@@ -318,13 +443,37 @@ class NativeAudioSource
 
 	public function getCurrentTime():Float
 	{
-		return handle != null ? cast handle.get_cursor_in_seconds() * 1000.0 : 0;
+		if (pendingTime >= 0)
+		{
+			return pendingTime;
+		}
+
+		return handle != null ? handle.get_cursor_in_seconds() * 1000.0 : 0;
+	}
+
+	public function getSmoothTime():Float
+	{
+		if (handle == null || pendingTime >= 0 || pendingStart)
+		{
+			return getCurrentTime();
+		}
+
+		return Math.min(handle.get_smooth_cursor_in_seconds() * 1000.0, getLength());
 	}
 
 	public function setCurrentTime(value:Float):Float
 	{
 		if (handle != null)
 		{
+			if (gathering > 0)
+			{
+				pendingTime = Math.max(value, 0);
+
+				gather();
+
+				return value;
+			}
+
 			handle.seek_to_second(value / 1000.0);
 		}
 
@@ -393,6 +542,6 @@ class NativeAudioSource
 
 	public function getPlaying():Bool
 	{
-		return handle != null ? handle.is_playing() : false;
+		return handle != null ? pendingStart || handle.is_playing() : false;
 	}
 }

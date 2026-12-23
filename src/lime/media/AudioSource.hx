@@ -56,6 +56,8 @@ class AudioSource
 	**/
 	public var loop(get, set):Bool;
 
+	public var smoothTime(get, never):Float;
+
 	/**
 		Whether the audio source is currently playing or not.
 	**/
@@ -120,6 +122,18 @@ class AudioSource
 		__backend.stop();
 	}
 
+	public function syncTo(leader:AudioSource, offset:Float = 0, start:Bool = false):Void
+	{
+		if (leader == null || leader == this) return;
+
+		#if (js && html5)
+		currentTime = Math.max(leader.currentTime + offset, 0);
+		if (start && !playing) play();
+		#else
+		__backend.syncTo(leader.__backend, offset, start);
+		#end
+	}
+
 	public function addFilter(filter:AudioFilter):Bool
 	{
 		return __backend.addFilter(filter);
@@ -161,6 +175,15 @@ class AudioSource
 	@:noCompletion private function get_currentTime():Float
 	{
 		return __backend.getCurrentTime();
+	}
+
+	@:noCompletion private function get_smoothTime():Float
+	{
+		#if (js && html5)
+		return __backend.getCurrentTime();
+		#else
+		return __backend.getSmoothTime();
+		#end
 	}
 
 	@:noCompletion private function set_currentTime(value:Float):Float

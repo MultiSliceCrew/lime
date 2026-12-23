@@ -662,6 +662,15 @@ abstract MASound(MANode) from MANode to MANode
 		#end
 	}
 
+	public function get_smooth_cursor_in_seconds():Float
+	{
+		#if (lime_cffi && lime_miniaudio && !macro)
+		return NativeCFFI.lime_ma_sound_get_smooth_cursor_in_seconds(this);
+		#else
+		return 0;
+		#end
+	}
+
 	public function get_length_in_seconds():Float
 	{
 		#if (lime_cffi && lime_miniaudio && !macro)

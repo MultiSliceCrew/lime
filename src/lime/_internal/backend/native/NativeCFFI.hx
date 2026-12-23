@@ -1917,6 +1917,7 @@ class NativeCFFI
 	private static final lime_ma_engine_get_channels = Prime.load("lime", "lime_ma_engine_get_channels", "oi");
 	private static final lime_ma_engine_get_sample_rate = Prime.load("lime", "lime_ma_engine_get_sample_rate", "oi");
 	private static final lime_ma_engine_get_latency = Prime.load("lime", "lime_ma_engine_get_latency", "od");
+	private static final lime_ma_engine_apply_together = Prime.load("lime", "lime_ma_engine_apply_together", "ooooov");
 	private static final lime_ma_engine_start = Prime.load("lime", "lime_ma_engine_start", "oi");
 	private static final lime_ma_engine_stop = Prime.load("lime", "lime_ma_engine_stop", "oi");
 	private static final lime_ma_engine_set_volume = Prime.load("lime", "lime_ma_engine_set_volume", "odi");
@@ -2015,6 +2016,7 @@ class NativeCFFI
 	private static final lime_ma_sound_get_cursor_in_pcm_frames = Prime.load("lime", "lime_ma_sound_get_cursor_in_pcm_frames", "oo");
 	private static final lime_ma_sound_get_length_in_pcm_frames = Prime.load("lime", "lime_ma_sound_get_length_in_pcm_frames", "oo");
 	private static final lime_ma_sound_get_cursor_in_seconds = Prime.load("lime", "lime_ma_sound_get_cursor_in_seconds", "od");
+	private static final lime_ma_sound_get_smooth_cursor_in_seconds = Prime.load("lime", "lime_ma_sound_get_smooth_cursor_in_seconds", "od");
 	private static final lime_ma_sound_get_length_in_seconds = Prime.load("lime", "lime_ma_sound_get_length_in_seconds", "od");
 	private static final lime_ma_sound_get_data_format = Prime.load("lime", "lime_ma_sound_get_data_format", "oo");
 	private static final lime_ma_get_format_name = Prime.load("lime", "lime_ma_get_format_name", "io");
@@ -2118,6 +2120,7 @@ class NativeCFFI
 	private static final lime_ma_engine_get_channels = CFFI.load("lime", "lime_ma_engine_get_channels", 1);
 	private static final lime_ma_engine_get_sample_rate = CFFI.load("lime", "lime_ma_engine_get_sample_rate", 1);
 	private static final lime_ma_engine_get_latency = CFFI.load("lime", "lime_ma_engine_get_latency", 1);
+	private static final lime_ma_engine_apply_together = CFFI.load("lime", "lime_ma_engine_apply_together", 5);
 	private static final lime_ma_engine_start = CFFI.load("lime", "lime_ma_engine_start", 1);
 	private static final lime_ma_engine_stop = CFFI.load("lime", "lime_ma_engine_stop", 1);
 	private static final lime_ma_engine_set_volume = CFFI.load("lime", "lime_ma_engine_set_volume", 2);
@@ -2215,6 +2218,7 @@ class NativeCFFI
 	private static final lime_ma_sound_get_cursor_in_pcm_frames = CFFI.load("lime", "lime_ma_sound_get_cursor_in_pcm_frames", 1);
 	private static final lime_ma_sound_get_length_in_pcm_frames = CFFI.load("lime", "lime_ma_sound_get_length_in_pcm_frames", 1);
 	private static final lime_ma_sound_get_cursor_in_seconds = CFFI.load("lime", "lime_ma_sound_get_cursor_in_seconds", 1);
+	private static final lime_ma_sound_get_smooth_cursor_in_seconds = CFFI.load("lime", "lime_ma_sound_get_smooth_cursor_in_seconds", 1);
 	private static final lime_ma_sound_get_length_in_seconds = CFFI.load("lime", "lime_ma_sound_get_length_in_seconds", 1);
 	private static final lime_ma_get_format_name = CFFI.load("lime", "lime_ma_get_format_name", 1);
 	private static final lime_ma_get_bytes_per_sample = CFFI.load("lime", "lime_ma_get_bytes_per_sample", 1);

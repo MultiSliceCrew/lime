@@ -85,6 +85,14 @@ android {
 		}
 	}
 
+	::if (ANDROID_COMPRESS_NATIVE_LIBS)::
+	::if (ANDROID_GRADLE_PLUGIN>="8.0")::packaging::else::packagingOptions::end:: {
+		jniLibs {
+			useLegacyPackaging true
+		}
+	}
+	::end::
+
 	::if (ANDROID_PLAY_ASSETS_DELIVERY_PACKS)::
 	assetPacks = [::foreach (ANDROID_PLAY_ASSETS_DELIVERY_PACKS):: ":::__current__::" ::end::]
 	::end::
