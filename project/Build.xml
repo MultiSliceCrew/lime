@@ -13,7 +13,7 @@
 	<include name="${HXCPP}/build-tool/BuildCommon.xml" />
 
 	<set name="HXCPP_IOS_MIN_VERSION" value="16.0" if="iphone" />
-	<setenv name="MACOSX_DEPLOYMENT_TARGET" value="11" if="mac" />
+	<setenv name="MACOSX_DEPLOYMENT_TARGET" value="12" if="mac" />
 
 	<set name="LIME_CAIRO" value="1" />
 	<set name="LIME_FREETYPE" value="1" />
@@ -253,6 +253,7 @@
 		<file name="src/system/DisplayMode.cpp" />
 		<file name="src/system/JNI.cpp" if="android" />
 		<file name="src/system/Mutex.cpp" />
+		<file name="src/system/Sensor.cpp" />
 		<file name="src/system/System.cpp" />
 		<file name="src/system/Hardware.cpp" />
 		<file name="src/system/PowerState.mm" if="iphone" />

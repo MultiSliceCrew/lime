@@ -35,6 +35,7 @@
 #include <system/CFFIPointer.h>
 #include <system/Clipboard.h>
 #include <system/JNI.h>
+#include <system/Sensor.h>
 #include <system/System.h>
 #include <system/Hardware.h>
 #include <text/Font.h>
@@ -114,7 +115,7 @@ namespace lime
 		ApplicationEvent::eventObject = new AutoGCRoot(eventObject);
 	}
 
-	int lime_application_alert(value application, int type, HxString message, HxString title, value buttons)
+	int lime_application_alert(value application, int type, value message, value title, value buttons)
 	{
 		Application *app = (Application *)val_data(application);
 
@@ -132,7 +133,7 @@ namespace lime
 			}
 		}
 
-		return app->Alert(type, hxs_utf8(message, nullptr), hxs_utf8(title, nullptr), targetButtons.data(), targetButtons.size());
+		return app->Alert(type, val_string(message), val_string(title), targetButtons.data(), targetButtons.size());
 	}
 
 	int lime_application_exec(value application)
@@ -190,9 +191,9 @@ namespace lime
 		HaxeResource::Init(val_is_null(listNames) ? NULL : new AutoGCRoot(listNames), val_is_null(getBytes) ? NULL : new AutoGCRoot(getBytes));
 	}
 
-	int lime_bytes_read_file(HxString path, value bytes)
+	int lime_bytes_read_file(value path, value bytes)
 	{
-		File file(hxs_utf8(path, nullptr), "rb");
+		File file(val_string(path), "rb");
 
 		if (!file.handle)
 		{
@@ -223,9 +224,9 @@ namespace lime
 		return bytesRead;
 	}
 
-	void lime_bytes_write_file(HxString path, value bytes)
+	void lime_bytes_write_file(value path, value bytes)
 	{
-		File file(hxs_utf8(path, nullptr), "wb");
+		File file(val_string(path), "wb");
 
 		if (file.handle)
 		{
@@ -255,24 +256,17 @@ namespace lime
 
 	value lime_clipboard_get_text()
 	{
-		if (Clipboard::HasText())
-		{
-			char *text = Clipboard::GetText();
-
-			if (text)
-			{
-				value result = alloc_string(text);
-				free(text);
-				return result;
-			}
-		}
-
-		return alloc_null();
+		return Clipboard::GetText();
 	}
 
-	void lime_clipboard_set_text(HxString text)
+	bool lime_clipboard_has_text()
 	{
-		Clipboard::SetText(hxs_utf8(text, nullptr));
+		return Clipboard::HasText();
+	}
+
+	void lime_clipboard_set_text(value text)
+	{
+		Clipboard::SetText(val_string(text));
 	}
 
 	double lime_data_pointer_offset(double pointer, int offset)
@@ -304,12 +298,12 @@ namespace lime
 		DropEvent::eventObject = new AutoGCRoot(eventObject);
 	}
 
-	void lime_file_dialog_open_directory(value window, HxString title, value callback, HxString defaultPath, bool allowMultiple)
+	void lime_file_dialog_open_directory(value window, value title, value callback, value defaultPath, bool allowMultiple)
 	{
 		Window *targetWindow = window ? (Window *)val_data(window) : nullptr;
-		const char *targetTitle = hxs_utf8(title, nullptr);
+		const char *targetTitle = val_string(title);
 		AutoGCRoot *targetCallback = new AutoGCRoot(callback);
-		const char *targetDefaultPath = hxs_utf8(defaultPath, nullptr);
+		const char *targetDefaultPath = val_string(defaultPath);
 
 		FileDialog::OpenDirectory(
 			targetWindow, targetTitle,
@@ -331,12 +325,12 @@ namespace lime
 			targetDefaultPath, allowMultiple);
 	}
 
-	void lime_file_dialog_open_file(value window, HxString title, value callback, value names, value patterns, int filterCount, HxString defaultPath, bool allowMultiple)
+	void lime_file_dialog_open_file(value window, value title, value callback, value names, value patterns, int filterCount, value defaultPath, bool allowMultiple)
 	{
 		Window *targetWindow = window ? (Window *)val_data(window) : nullptr;
-		const char *targetTitle = hxs_utf8(title, nullptr);
+		const char *targetTitle = val_string(title);
 		AutoGCRoot *targetCallback = new AutoGCRoot(callback);
-		const char *targetDefaultPath = hxs_utf8(defaultPath, nullptr);
+		const char *targetDefaultPath = val_string(defaultPath);
 
 		int targetCount = 0;
 
@@ -377,12 +371,12 @@ namespace lime
 			targetNames.data(), targetPatterns.data(), targetCount, targetDefaultPath, allowMultiple);
 	}
 
-	void lime_file_dialog_save_file(value window, HxString title, value callback, value names, value patterns, int filterCount, HxString defaultPath)
+	void lime_file_dialog_save_file(value window, value title, value callback, value names, value patterns, int filterCount, value defaultPath)
 	{
 		Window *targetWindow = window ? (Window *)val_data(window) : nullptr;
-		const char *targetTitle = hxs_utf8(title, nullptr);
+		const char *targetTitle = val_string(title);
 		AutoGCRoot *targetCallback = new AutoGCRoot(callback);
-		const char *targetDefaultPath = hxs_utf8(defaultPath, nullptr);
+		const char *targetDefaultPath = val_string(defaultPath);
 
 		int targetCount = 0;
 
@@ -431,34 +425,31 @@ namespace lime
 	value lime_font_get_family_name(value fontHandle)
 	{
 		Font *font = (Font *)val_data(fontHandle);
-		wchar_t *name = font->GetFamilyName();
-		value result = alloc_wstring(name);
-		delete name;
-		return result;
+		return font->GetFamilyName();
 	}
 
-	int lime_font_get_glyph_index(value fontHandle, HxString character)
+	int lime_font_get_glyph_index(value fontHandle, value character)
 	{
 		Font *font = (Font *)val_data(fontHandle);
-		return font->GetGlyphIndex(hxs_utf8(character, nullptr));
+		return font->GetGlyphIndex(val_string(character));
 	}
 
-	value lime_font_get_glyph_indices(value fontHandle, HxString characters)
+	value lime_font_get_glyph_indices(value fontHandle, value characters)
 	{
 		Font *font = (Font *)val_data(fontHandle);
-		return (value)font->GetGlyphIndices(hxs_utf8(characters, nullptr));
+		return font->GetGlyphIndices(val_string(characters));
 	}
 
 	value lime_font_get_glyph_metrics(value fontHandle, int index)
 	{
 		Font *font = (Font *)val_data(fontHandle);
-		return (value)font->GetGlyphMetrics(index);
+		return font->GetGlyphMetrics(index);
 	}
 
 	value lime_font_get_glyph_kerning(value fontHandle, int leftIndex, int rightIndex)
 	{
 		Font *font = (Font *)val_data(fontHandle);
-		return (value)font->GetKerning(leftIndex, rightIndex);
+		return font->GetKerning(leftIndex, rightIndex);
 	}
 
 	int lime_font_get_height(value fontHandle)
@@ -624,24 +615,12 @@ namespace lime
 
 	value lime_gamepad_get_device_guid(int id)
 	{
-		char *guid = Gamepad::GetDeviceGUID(id);
-
-		if (guid)
-		{
-			value result = alloc_string(guid);
-			delete guid;
-			return result;
-		}
-		else
-		{
-			return alloc_null();
-		}
+		return Gamepad::GetDeviceGUID(id);
 	}
 
 	value lime_gamepad_get_device_name(int id)
 	{
-		const char *name = Gamepad::GetDeviceName(id);
-		return name ? alloc_string(name) : alloc_null();
+		return Gamepad::GetDeviceName(id);
 	}
 
 	int lime_gamepad_get_device_type(int id)
@@ -825,24 +804,12 @@ namespace lime
 
 	value lime_joystick_get_device_guid(int id)
 	{
-		char *guid = Joystick::GetDeviceGUID(id);
-
-		if (guid)
-		{
-			value result = alloc_string(guid);
-			delete guid;
-			return result;
-		}
-		else
-		{
-			return alloc_null();
-		}
+		return Joystick::GetDeviceGUID(id);
 	}
 
 	value lime_joystick_get_device_name(int id)
 	{
-		const char *name = Joystick::GetDeviceName(id);
-		return name ? alloc_string(name) : alloc_null();
+		return Joystick::GetDeviceName(id);
 	}
 
 	int lime_joystick_get_device_type(int id)
@@ -1001,9 +968,9 @@ namespace lime
 		return false;
 	}
 
-	bool lime_png_decode_file(HxString path, value buffer)
+	bool lime_png_decode_file(value path, value buffer)
 	{
-		File file(hxs_utf8(path, nullptr), "rb");
+		File file(val_string(path), "rb");
 
 		if (file.handle)
 		{
@@ -1039,9 +1006,9 @@ namespace lime
 		return false;
 	}
 
-	bool lime_jpeg_decode_file(HxString path, value buffer)
+	bool lime_jpeg_decode_file(value path, value buffer)
 	{
-		File file(hxs_utf8(path, nullptr), "rb");
+		File file(val_string(path), "rb");
 
 		if (file.handle)
 		{
@@ -1077,9 +1044,9 @@ namespace lime
 		return false;
 	}
 
-	bool lime_bmp_decode_file(HxString path, value buffer)
+	bool lime_bmp_decode_file(value path, value buffer)
 	{
-		File file(hxs_utf8(path, nullptr), "rb");
+		File file(val_string(path), "rb");
 
 		if (file.handle)
 		{
@@ -1115,9 +1082,9 @@ namespace lime
 		return false;
 	}
 
-	bool lime_svg_decode_file(HxString path, value buffer)
+	bool lime_svg_decode_file(value path, value buffer)
 	{
-		File file(hxs_utf8(path, nullptr), "rb");
+		File file(val_string(path), "rb");
 
 		if (file.handle)
 		{
@@ -1153,9 +1120,9 @@ namespace lime
 		return false;
 	}
 
-	bool lime_svg_decode_sized_file(HxString path, int width, int height, value buffer)
+	bool lime_svg_decode_sized_file(value path, int width, int height, value buffer)
 	{
-		File file(hxs_utf8(path, nullptr), "rb");
+		File file(val_string(path), "rb");
 
 		if (file.handle)
 		{
@@ -1191,9 +1158,9 @@ namespace lime
 		return false;
 	}
 
-	bool lime_gif_decode_file(HxString path, value buffer)
+	bool lime_gif_decode_file(value path, value buffer)
 	{
-		File file(hxs_utf8(path, nullptr), "rb");
+		File file(val_string(path), "rb");
 
 		if (file.handle)
 		{
@@ -1229,9 +1196,9 @@ namespace lime
 		return false;
 	}
 
-	bool lime_webp_decode_file(HxString path, value buffer)
+	bool lime_webp_decode_file(value path, value buffer)
 	{
-		File file(hxs_utf8(path, nullptr), "rb");
+		File file(val_string(path), "rb");
 
 		if (file.handle)
 		{
@@ -1251,17 +1218,6 @@ namespace lime
 	{
 		RenderEvent::callback = new AutoGCRoot(callback);
 		RenderEvent::eventObject = new AutoGCRoot(eventObject);
-	}
-
-	void lime_sensor_event_manager_register(value callback, value eventObject)
-	{
-		SensorEvent::callback = new AutoGCRoot(callback);
-		SensorEvent::eventObject = new AutoGCRoot(eventObject);
-	}
-
-	bool lime_system_get_allow_screen_timeout()
-	{
-		return System::GetAllowScreenTimeout();
 	}
 
 	int lime_system_get_thermal_state()
@@ -1338,55 +1294,22 @@ namespace lime
 
 	value lime_system_get_device_model()
 	{
-#if defined(HX_WINDOWS) || defined(IPHONE)
-		char *model = System::GetDeviceModel();
-
-		if (model)
-		{
-			value result = alloc_string(model);
-			free(model);
-			return result;
-		}
-#endif
-
-		return alloc_null();
+		return System::GetDeviceModel();
 	}
 
 	value lime_system_get_device_vendor()
 	{
-#if defined(HX_WINDOWS) || defined(IPHONE)
-		char *vendor = System::GetDeviceVendor();
-
-		if (vendor)
-		{
-			value result = alloc_string(vendor);
-			free(vendor);
-			return result;
-		}
-#endif
-
-		return alloc_null();
+		return System::GetDeviceVendor();
 	}
 
-	value lime_system_get_directory(int type, HxString company, HxString title)
+	value lime_system_get_directory(int type, value company, value title)
 	{
-		char *path = System::GetDirectory((SystemDirectory)type, hxs_utf8(company, nullptr), hxs_utf8(title, nullptr));
-
-		if (path)
-		{
-			value result = alloc_string(path);
-			free(path);
-			return result;
-		}
-		else
-		{
-			return alloc_null();
-		}
+		return System::GetDirectory((SystemDirectory)type, val_string(company), val_string(title));
 	}
 
 	value lime_system_get_display(int id)
 	{
-		return (value)System::GetDisplay(id);
+		return System::GetDisplay(id);
 	}
 
 	int lime_system_get_num_displays()
@@ -1394,62 +1317,19 @@ namespace lime
 		return System::GetNumDisplays();
 	}
 
-	int lime_system_get_first_gyroscope_sensor_id()
-	{
-		return System::GetFirstGyroscopeSensorId();
-	}
-
-	int lime_system_get_first_accelerometer_sensor_id()
-	{
-		return System::GetFirstAccelerometerSensorId();
-	}
-
 	value lime_system_get_platform_label()
 	{
-#if defined(HX_WINDOWS) || defined(IPHONE)
-		char *label = System::GetPlatformLabel();
-
-		if (label)
-		{
-			value result = alloc_string(label);
-			free(label);
-			return result;
-		}
-#endif
-
-		return alloc_null();
+		return System::GetPlatformLabel();
 	}
 
 	value lime_system_get_platform_name()
 	{
-#if defined(HX_WINDOWS) || defined(IPHONE)
-		char *name = System::GetPlatformName();
-
-		if (name)
-		{
-			value result = alloc_string(name);
-			free(name);
-			return result;
-		}
-#endif
-
-		return alloc_null();
+		return System::GetPlatformName();
 	}
 
 	value lime_system_get_platform_version()
 	{
-#if defined(HX_WINDOWS) || defined(IPHONE)
-		char *version = System::GetPlatformVersion();
-
-		if (version)
-		{
-			value result = alloc_string(version);
-			free(version);
-			return result;
-		}
-#endif
-
-		return alloc_null();
+		return System::GetPlatformVersion();
 	}
 
 	int lime_hardware_get_cpu_count()
@@ -1542,6 +1422,16 @@ namespace lime
 		return System::GetCPUInfo();
 	}
 
+	bool lime_system_get_allow_screen_timeout()
+	{
+		return System::GetAllowScreenTimeout();
+	}
+
+	bool lime_system_set_allow_screen_timeout(bool allow)
+	{
+		return System::SetAllowScreenTimeout(allow);
+	}
+
 	int lime_system_get_windows_console_mode(int handleType)
 	{
 #if defined(HX_WINDOWS)
@@ -1551,38 +1441,24 @@ namespace lime
 #endif
 	}
 
-	void lime_system_open_file(HxString path)
+	void lime_system_open_file(value path)
 	{
-		System::OpenFile(path.c_str());
+		System::OpenFile(val_string(path));
 	}
 
-	void lime_system_open_url(HxString url, HxString target)
+	void lime_system_open_url(value url, value target)
 	{
-		System::OpenURL(url.c_str(), target.c_str());
+		System::OpenURL(val_string(url), val_string(target));
 	}
 
-	bool lime_system_set_allow_screen_timeout(bool allow)
+	value lime_system_get_hint(value key)
 	{
-		return System::SetAllowScreenTimeout(allow);
+		return System::GetHint(val_string(key));
 	}
 
-	value lime_system_get_hint(HxString hintKey)
+	void lime_system_set_hint(value key, value hintValue)
 	{
-		const char *hint = System::GetHint(hxs_utf8(hintKey, nullptr));
-
-		if (hint)
-		{
-			return alloc_string(hint);
-		}
-		else
-		{
-			return alloc_null();
-		}
-	}
-
-	void lime_system_set_hint(HxString hintKey, HxString hintValue)
-	{
-		System::SetHint(hxs_utf8(hintKey, nullptr), hxs_utf8(hintValue, nullptr));
+		System::SetHint(val_string(key), val_string(hintValue));
 	}
 
 	bool lime_system_set_windows_console_mode(int handleType, int mode)
@@ -1596,31 +1472,38 @@ namespace lime
 
 	value lime_system_get_preferred_locales()
 	{
-		int count = 0;
+		return System::GetPreferredLocales();
+	}
 
-		SDL_Locale **preferredLocales = SDL_GetPreferredLocales(&count);
+	void lime_sensor_event_manager_register(value callback, value eventObject)
+	{
+		SensorEvent::callback = new AutoGCRoot(callback);
+		SensorEvent::eventObject = new AutoGCRoot(eventObject);
+	}
 
-		if (preferredLocales)
-		{
-			value values = alloc_array(count);
+	value lime_sensor_get_devices()
+	{
+		return Sensor::GetDevices();
+	}
 
-			for (int i = 0; i < count; i++)
-			{
-				if (!preferredLocales[i])
-					continue;
+	bool lime_sensor_open(int id)
+	{
+		return Sensor::Open(id);
+	}
 
-				value value = alloc_empty_object();
-				alloc_field(value, val_id("language"), alloc_string(preferredLocales[i]->language));
-				alloc_field(value, val_id("country"), preferredLocales[i]->country ? alloc_string(preferredLocales[i]->country) : alloc_null());
-				val_array_set_i(values, i, value);
-			}
+	bool lime_sensor_close(int id)
+	{
+		return Sensor::Close(id);
+	}
 
-			SDL_free(preferredLocales);
+	value lime_sensor_get_device_name(int id)
+	{
+		return Sensor::GetDeviceName(id);
+	}
 
-			return values;
-		}
-
-		return alloc_null();
+	int lime_sensor_get_device_type(int id)
+	{
+		return Sensor::GetDeviceType(id);
 	}
 
 	void lime_text_event_manager_register(value callback, value eventObject)
@@ -1641,7 +1524,7 @@ namespace lime
 		GestureEvent::eventObject = new AutoGCRoot(eventObject);
 	}
 
-	int lime_window_alert(value window, int type, HxString message, HxString title, value buttons)
+	int lime_window_alert(value window, int type, value message, value title, value buttons)
 	{
 		Window *targetWindow = (Window *)val_data(window);
 
@@ -1659,7 +1542,7 @@ namespace lime
 			}
 		}
 
-		return targetWindow->Alert(type, hxs_utf8(message, nullptr), hxs_utf8(title, nullptr), targetButtons.data(), targetButtons.size());
+		return targetWindow->Alert(type, val_string(message), val_string(title), targetButtons.data(), targetButtons.size());
 	}
 
 	bool lime_window_set_vsync_mode(value window, int mode)
@@ -1684,9 +1567,9 @@ namespace lime
 		((Window *)val_data(window))->ContextMakeCurrent();
 	}
 
-	value lime_window_create(value application, int width, int height, int flags, HxString title)
+	value lime_window_create(value application, int width, int height, int flags, value title)
 	{
-		Window *window = new Window((Application *)val_data(application), width, height, flags, hxs_utf8(title, nullptr));
+		Window *window = new Window((Application *)val_data(application), width, height, flags, val_string(title));
 		return CFFIPointer(window, gc_window);
 	}
 
@@ -1912,10 +1795,10 @@ namespace lime
 		targetWindow->SetTextInputRect(&_rect);
 	}
 
-	value lime_window_set_title(value window, HxString title)
+	value lime_window_set_title(value window, value title)
 	{
 		Window *targetWindow = (Window *)val_data(window);
-		const char *titleUtf8 = hxs_utf8(title, nullptr);
+		const char *titleUtf8 = val_string(title);
 		const char *result = targetWindow->SetTitle(titleUtf8);
 
 		if (result)
@@ -2108,9 +1991,7 @@ namespace lime
 
 	value lime_touch_get_device_name(int id)
 	{
-		const char *name = Touch::GetDeviceName(id);
-
-		return name ? alloc_string(name) : alloc_null();
+		return Touch::GetDeviceName(id);
 	}
 
 	int lime_touch_get_device_type(int id)
@@ -2134,6 +2015,7 @@ namespace lime
 	DEFINE_PRIME1(lime_cffi_get_native_pointer);
 	DEFINE_PRIME2v(lime_clipboard_event_manager_register);
 	DEFINE_PRIME0(lime_clipboard_get_text);
+	DEFINE_PRIME0(lime_clipboard_has_text);
 	DEFINE_PRIME1v(lime_clipboard_set_text);
 	DEFINE_PRIME2(lime_data_pointer_offset);
 	DEFINE_PRIME2(lime_deflate_compress);
@@ -2233,7 +2115,6 @@ namespace lime
 	DEFINE_PRIME2(lime_webp_decode_bytes);
 	DEFINE_PRIME2(lime_webp_decode_file);
 	DEFINE_PRIME2v(lime_render_event_manager_register);
-	DEFINE_PRIME2v(lime_sensor_event_manager_register);
 	DEFINE_PRIME0(lime_system_get_allow_screen_timeout);
 	DEFINE_PRIME0(lime_system_get_device_model);
 	DEFINE_PRIME0(lime_system_get_thermal_state);
@@ -2251,8 +2132,6 @@ namespace lime
 	DEFINE_PRIME3(lime_system_get_directory);
 	DEFINE_PRIME1(lime_system_get_display);
 	DEFINE_PRIME0(lime_system_get_num_displays);
-	DEFINE_PRIME0(lime_system_get_first_gyroscope_sensor_id);
-	DEFINE_PRIME0(lime_system_get_first_accelerometer_sensor_id);
 	DEFINE_PRIME0(lime_system_get_platform_label);
 	DEFINE_PRIME0(lime_system_get_platform_name);
 	DEFINE_PRIME0(lime_system_get_platform_version);
@@ -2282,6 +2161,12 @@ namespace lime
 	DEFINE_PRIME2v(lime_system_set_hint);
 	DEFINE_PRIME2(lime_system_set_windows_console_mode);
 	DEFINE_PRIME0(lime_system_get_preferred_locales);
+	DEFINE_PRIME2v(lime_sensor_event_manager_register);
+	DEFINE_PRIME0(lime_sensor_get_devices);
+	DEFINE_PRIME1(lime_sensor_open);
+	DEFINE_PRIME1(lime_sensor_close);
+	DEFINE_PRIME1(lime_sensor_get_device_name);
+	DEFINE_PRIME1(lime_sensor_get_device_type);
 	DEFINE_PRIME2v(lime_text_event_manager_register);
 	DEFINE_PRIME2v(lime_touch_event_manager_register);
 	DEFINE_PRIME5(lime_window_alert);

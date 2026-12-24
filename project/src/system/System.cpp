@@ -30,7 +30,7 @@ namespace lime
 {
 
 #ifdef HX_WINDOWS
-	char *GetWMIValue(BSTR query, BSTR field)
+	value GetWMIValue(BSTR query, BSTR field)
 	{
 		HRESULT hres = 0;
 		IWbemLocator *pLoc = NULL;
@@ -44,7 +44,7 @@ namespace lime
 
 		if (FAILED(hres))
 		{
-			return NULL;
+			return alloc_null();
 		}
 
 		hres = pLoc->ConnectServer(_bstr_t(L"ROOT\\CIMV2"), NULL, NULL, 0, NULL, 0, 0, &pSvc);
@@ -52,7 +52,7 @@ namespace lime
 		if (FAILED(hres))
 		{
 			pLoc->Release();
-			return NULL;
+			return alloc_null();
 		}
 
 		hres = CoSetProxyBlanket(pSvc, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, NULL, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, NULL, EOAC_NONE);
@@ -61,7 +61,7 @@ namespace lime
 		{
 			pSvc->Release();
 			pLoc->Release();
-			return NULL;
+			return alloc_null();
 		}
 
 		hres = pSvc->ExecQuery(bstr_t(L"WQL"), query, WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, NULL, &pEnumerator);
@@ -70,7 +70,7 @@ namespace lime
 		{
 			pSvc->Release();
 			pLoc->Release();
-			return NULL;
+			return alloc_null();
 		}
 
 		while (pEnumerator)
@@ -84,9 +84,13 @@ namespace lime
 
 			VARIANT vtProp;
 			hr = pclsObj->Get(field, 0, &vtProp, 0, 0);
-			int len = WideCharToMultiByte(CP_UTF8, 0, vtProp.bstrVal, -1, NULL, 0, NULL, NULL);
-			result = (char *)malloc(len);
-			WideCharToMultiByte(CP_UTF8, 0, vtProp.bstrVal, -1, result, len, NULL, NULL);
+			if (SUCCEEDED(hr) && vtProp.vt == VT_BSTR && vtProp.bstrVal)
+			{
+				int len = WideCharToMultiByte(CP_UTF8, 0, vtProp.bstrVal, -1, NULL, 0, NULL, NULL);
+				free(result);
+				result = (char *)malloc(len);
+				WideCharToMultiByte(CP_UTF8, 0, vtProp.bstrVal, -1, result, len, NULL, NULL);
+			}
 			VariantClear(&vtProp);
 			pclsObj->Release();
 		}
@@ -95,293 +99,64 @@ namespace lime
 		pLoc->Release();
 		pEnumerator->Release();
 
-		return result;
-	}
-#endif
-
-	char *System::GetDeviceModel()
-	{
-#if defined(IPHONE)
-		struct utsname systemInfo;
-		uname(&systemInfo);
-		return SDL_strdup(systemInfo.machine);
-#elif defined(HX_WINDOWS)
-		return GetWMIValue(_bstr_t(L"SELECT * FROM Win32_ComputerSystemProduct"), _bstr_t(L"Version"));
-#else
-		return NULL;
-#endif
-	}
-
-	char *System::GetDeviceVendor()
-	{
-#ifdef HX_WINDOWS
-		return GetWMIValue(_bstr_t(L"SELECT * FROM Win32_ComputerSystemProduct"), _bstr_t(L"Vendor"));
-#else
-		return NULL;
-#endif
-	}
-
-	char *System::GetPlatformLabel()
-	{
-#ifdef HX_WINDOWS
-		return GetWMIValue(_bstr_t(L"SELECT * FROM Win32_OperatingSystem"), _bstr_t(L"Caption"));
-#else
-		return NULL;
-#endif
-	}
-
-	char *System::GetPlatformName()
-	{
-		return NULL;
-	}
-
-	char *System::GetPlatformVersion()
-	{
-#if defined(IPHONE)
-		return SDL_strdup(UIDevice.currentDevice.systemVersion.UTF8String);
-#elif defined(HX_WINDOWS)
-		return GetWMIValue(_bstr_t(L"SELECT * FROM Win32_OperatingSystem"), _bstr_t(L"Version"));
-#else
-		return NULL;
-#endif
-	}
-
-	int System::GetDeviceForm()
-	{
-		if (SDL_IsTV())
-		{
-			return 2;
-		}
-
-		if (SDL_IsTablet())
-		{
-			return 1;
-		}
-
-		return 0;
-	}
-
-	bool System::GetAllowScreenTimeout()
-	{
-		return SDL_ScreenSaverEnabled();
-	}
-
-	bool System::SetAllowScreenTimeout(bool allow)
-	{
-		if (allow)
-		{
-			SDL_EnableScreenSaver();
-		}
-		else
-		{
-			SDL_DisableScreenSaver();
-		}
-
-		return allow;
-	}
-
-	char *System::GetDirectory(SystemDirectory type, const char *company, const char *title)
-	{
-		char *result = nullptr;
-
-		switch (type)
-		{
-			case APPLICATION:
-			{
-				result = SDL_strdup(SDL_GetBasePath());
-				break;
-			}
-
-			case APPLICATION_STORAGE:
-			{
-				result = SDL_GetPrefPath(company, title);
-				break;
-			}
-
-			case DESKTOP:
-			{
-				result = SDL_strdup(SDL_GetUserFolder(SDL_FOLDER_DESKTOP));
-				break;
-			}
-
-			case DOCUMENTS:
-			{
-				result = SDL_strdup(SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS));
-				break;
-			}
-
-			case USER:
-			{
-				result = SDL_strdup(SDL_GetUserFolder(SDL_FOLDER_HOME));
-				break;
-			}
-		}
-
-		return result;
-	}
-
-	int System::GetNumDisplays()
-	{
-		int numDisplays;
-
-		SDL_DisplayID *displays = SDL_GetDisplays(&numDisplays);
-
-		SDL_free(displays);
-
-		return numDisplays;
-	}
-
-	void *System::GetDisplay(int id)
-	{
-		if (id == 0)
-			id = SDL_GetPrimaryDisplay();
-
-		const char *displayName = SDL_GetDisplayName(id);
-
-		if (displayName == NULL)
+		if (!result)
 		{
 			return alloc_null();
 		}
 
-		value display = alloc_empty_object();
-		alloc_field(display, val_id("name"), alloc_string(displayName));
+		value out = alloc_string(result);
 
-		SDL_Rect bounds = {0, 0, 0, 0};
-		SDL_GetDisplayBounds(id, &bounds);
-		alloc_field(display, val_id("bounds"), Rectangle(bounds.x, bounds.y, bounds.w, bounds.h).Value());
+		free(result);
 
-		SDL_Rect usable = {0, 0, 0, 0};
-		SDL_GetDisplayUsableBounds(id, &usable);
-		alloc_field(display, val_id("safeArea"), Rectangle(usable.x, usable.y, usable.w, usable.h).Value());
-
-		const SDL_DisplayMode *displayMode = SDL_GetDesktopDisplayMode(id);
-
-		float pixelDensity = displayMode ? displayMode->pixel_density : 1.0f;
-
-		float contentScale = SDL_GetDisplayContentScale(id);
-
-		if (contentScale == 0.0f)
-		{
-			contentScale = 1.0f;
-		}
-
-#if defined(ANDROID) || defined(IPHONE)
-		float dpi = pixelDensity * contentScale * 160.0f;
-#else
-		float dpi = pixelDensity * contentScale * 96.0f;
+		return out;
+	}
 #endif
 
-		alloc_field(display, val_id("dpi"), alloc_float(dpi));
-
-		alloc_field(display, val_id("orientation"), alloc_int((int)SDL_GetCurrentDisplayOrientation(id)));
-
-		DisplayMode mode;
-
-		mode.height = displayMode->h;
-
-		switch (displayMode->format)
-		{
-			case SDL_PIXELFORMAT_ARGB8888:
-
-				mode.pixelFormat = ARGB32;
-				break;
-
-			case SDL_PIXELFORMAT_BGRA8888:
-			case SDL_PIXELFORMAT_BGRX8888:
-
-				mode.pixelFormat = BGRA32;
-				break;
-
-			default:
-
-				mode.pixelFormat = RGBA32;
-		}
-
-		mode.refreshRate = displayMode->refresh_rate;
-		mode.width = displayMode->w;
-
-		alloc_field(display, val_id("currentMode"), mode.Value());
-
-		int numDisplayModes;
-		SDL_DisplayMode **displayModes = SDL_GetFullscreenDisplayModes(id, &numDisplayModes);
-		value supportedModes = alloc_array(numDisplayModes);
-
-		for (int i = 0; i < numDisplayModes; i++)
-		{
-			const SDL_DisplayMode *sdlDisplayMode = displayModes[i];
-
-			mode.height = sdlDisplayMode->h;
-
-			switch (sdlDisplayMode->format)
-			{
-				case SDL_PIXELFORMAT_ARGB8888:
-
-					mode.pixelFormat = ARGB32;
-					break;
-
-				case SDL_PIXELFORMAT_BGRA8888:
-				case SDL_PIXELFORMAT_BGRX8888:
-
-					mode.pixelFormat = BGRA32;
-					break;
-
-				default:
-
-					mode.pixelFormat = RGBA32;
-			}
-
-			mode.refreshRate = sdlDisplayMode->refresh_rate;
-			mode.width = sdlDisplayMode->w;
-
-			val_array_set_i(supportedModes, i, mode.Value());
-		}
-
-		alloc_field(display, val_id("supportedModes"), supportedModes);
-		return display;
+	value System::GetDeviceModel()
+	{
+#if defined(IPHONE)
+		struct utsname systemInfo;
+		uname(&systemInfo);
+		return alloc_string(systemInfo.machine);
+#elif defined(HX_WINDOWS)
+		return GetWMIValue(_bstr_t(L"SELECT * FROM Win32_ComputerSystemProduct"), _bstr_t(L"Version"));
+#else
+		return alloc_null();
+#endif
 	}
 
-	int System::GetFirstGyroscopeSensorId()
+	value System::GetDeviceVendor()
 	{
-		int count = 0;
-
-		SDL_SensorID *sensors = SDL_GetSensors(&count);
-
-		if (!sensors)
-			return -1;
-
-		for (int i = 0; i < count; i++)
-		{
-			if (SDL_GetSensorTypeForID(sensors[i]) == SDL_SENSOR_GYRO)
-			{
-				SDL_free(sensors);
-				return sensors[i];
-			}
-		}
-
-		SDL_free(sensors);
-		return -1;
+#ifdef HX_WINDOWS
+		return GetWMIValue(_bstr_t(L"SELECT * FROM Win32_ComputerSystemProduct"), _bstr_t(L"Vendor"));
+#else
+		return alloc_null();
+#endif
 	}
 
-	int System::GetFirstAccelerometerSensorId()
+	value System::GetPlatformLabel()
 	{
-		int count = 0;
+#ifdef HX_WINDOWS
+		return GetWMIValue(_bstr_t(L"SELECT * FROM Win32_OperatingSystem"), _bstr_t(L"Caption"));
+#else
+		return alloc_null();
+#endif
+	}
 
-		SDL_SensorID *sensors = SDL_GetSensors(&count);
+	value System::GetPlatformName()
+	{
+		return alloc_null();
+	}
 
-		if (!sensors)
-			return -1;
-
-		for (int i = 0; i < count; i++)
-		{
-			if (SDL_GetSensorTypeForID(sensors[i]) == SDL_SENSOR_ACCEL)
-			{
-				SDL_free(sensors);
-				return sensors[i];
-			}
-		}
-
-		SDL_free(sensors);
-		return -1;
+	value System::GetPlatformVersion()
+	{
+#if defined(IPHONE)
+		return alloc_string(UIDevice.currentDevice.systemVersion.UTF8String);
+#elif defined(HX_WINDOWS)
+		return GetWMIValue(_bstr_t(L"SELECT * FROM Win32_OperatingSystem"), _bstr_t(L"Version"));
+#else
+		return alloc_null();
+#endif
 	}
 
 	double System::GetTimer()
@@ -404,6 +179,7 @@ namespace lime
 		value powerInfo = alloc_empty_object();
 
 		alloc_field(powerInfo, val_id("percent"), alloc_int(percent));
+
 		alloc_field(powerInfo, val_id("seconds"), alloc_int(seconds));
 
 		alloc_field(powerInfo, val_id("state"), alloc_int(state));
@@ -446,20 +222,18 @@ namespace lime
 		alloc_field(cpuInfo, val_id("features"), list);
 
 #if defined(HX_WINDOWS)
-		char *name = GetWMIValue(_bstr_t(L"SELECT * FROM Win32_Processor"), _bstr_t(L"Name"));
+		value name = GetWMIValue(_bstr_t(L"SELECT * FROM Win32_Processor"), _bstr_t(L"Name"));
 
-		if (name)
+		if (!val_is_null(name))
 		{
-			alloc_field(cpuInfo, val_id("name"), alloc_string(name));
-			free(name);
+			alloc_field(cpuInfo, val_id("name"), name);
 		}
 
-		char *gpu = GetWMIValue(_bstr_t(L"SELECT * FROM Win32_VideoController"), _bstr_t(L"Name"));
+		value gpu = GetWMIValue(_bstr_t(L"SELECT * FROM Win32_VideoController"), _bstr_t(L"Name"));
 
-		if (gpu)
+		if (!val_is_null(gpu))
 		{
-			alloc_field(cpuInfo, val_id("gpu"), alloc_string(gpu));
-			free(gpu);
+			alloc_field(cpuInfo, val_id("gpu"), gpu);
 		}
 #elif defined(__APPLE__)
 		char brand[256] = {0};
@@ -474,9 +248,43 @@ namespace lime
 		return cpuInfo;
 	}
 
+	int System::GetDeviceForm()
+	{
+		if (SDL_IsTV())
+		{
+			return 2;
+		}
+
+		if (SDL_IsTablet())
+		{
+			return 1;
+		}
+
+		return 0;
+	}
+
+	bool System::GetAllowScreenTimeout()
+	{
+		return SDL_ScreenSaverEnabled();
+	}
+
+	bool System::SetAllowScreenTimeout(bool allow)
+	{
+		if (allow)
+		{
+			SDL_EnableScreenSaver();
+		}
+		else
+		{
+			SDL_DisableScreenSaver();
+		}
+
+		return allow;
+	}
+
 	void System::OpenFile(const char *path)
 	{
-		OpenURL(path, NULL);
+		SDL_OpenURL(path);
 	}
 
 	void System::OpenURL(const char *url, const char *target)
@@ -484,7 +292,7 @@ namespace lime
 		SDL_OpenURL(url);
 	}
 
-	const char *System::GetHint(const char *key)
+	value System::GetHint(const char *key)
 	{
 		std::string hintKey(key);
 
@@ -497,13 +305,13 @@ namespace lime
 
 		if (!hint)
 		{
-			return nullptr;
+			return alloc_null();
 		}
 
-		return hint;
+		return alloc_string(hint);
 	}
 
-	void System::SetHint(const char *key, const char *value)
+	void System::SetHint(const char *key, const char *hintValue)
 	{
 		std::string hintKey(key);
 
@@ -512,7 +320,246 @@ namespace lime
 			hintKey = "SDL_" + hintKey;
 		}
 
-		SDL_SetHint(hintKey.c_str(), value);
+		SDL_SetHint(hintKey.c_str(), hintValue);
+	}
+
+	value System::GetPreferredLocales()
+	{
+		int count = 0;
+
+		SDL_Locale **preferredLocales = SDL_GetPreferredLocales(&count);
+
+		if (preferredLocales)
+		{
+			value values = alloc_array(count);
+
+			for (int i = 0; i < count; i++)
+			{
+				if (!preferredLocales[i])
+					continue;
+
+				value value = alloc_empty_object();
+				alloc_field(value, val_id("language"), alloc_string(preferredLocales[i]->language));
+				alloc_field(value, val_id("country"), preferredLocales[i]->country ? alloc_string(preferredLocales[i]->country) : alloc_null());
+				val_array_set_i(values, i, value);
+			}
+
+			SDL_free(preferredLocales);
+
+			return values;
+		}
+
+		return alloc_null();
+	}
+
+	value System::GetDirectory(SystemDirectory type, const char *company, const char *title)
+	{
+		switch (type)
+		{
+			case APPLICATION:
+			{
+				const char *path = SDL_GetBasePath();
+
+				if (path)
+				{
+					return alloc_string(path);
+				}
+
+				return alloc_null();
+			}
+
+			case APPLICATION_STORAGE:
+			{
+				char *prefPath = SDL_GetPrefPath(company, title);
+
+				if (prefPath)
+				{
+					value result = alloc_string(prefPath);
+
+					SDL_free(prefPath);
+
+					return result;
+				}
+
+				return alloc_null();
+			}
+
+			case DESKTOP:
+			{
+				const char *folder = SDL_GetUserFolder(SDL_FOLDER_DESKTOP);
+
+				if (folder)
+				{
+					return alloc_string(folder);
+				}
+
+				return alloc_null();
+			}
+
+			case DOCUMENTS:
+			{
+				const char *folder = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+
+				if (folder)
+				{
+					return alloc_string(folder);
+				}
+
+				return alloc_null();
+			}
+
+			case USER:
+			{
+				const char *folder = SDL_GetUserFolder(SDL_FOLDER_HOME);
+
+				if (folder)
+				{
+					return alloc_string(folder);
+				}
+
+				return alloc_null();
+			}
+		}
+
+		return alloc_null();
+	}
+
+	int System::GetNumDisplays()
+	{
+		int numDisplays;
+
+		SDL_DisplayID *displays = SDL_GetDisplays(&numDisplays);
+
+		SDL_free(displays);
+
+		return numDisplays;
+	}
+
+	value System::GetDisplay(int id)
+	{
+		if (id == 0)
+			id = SDL_GetPrimaryDisplay();
+
+		const char *displayName = SDL_GetDisplayName(id);
+
+		if (displayName == NULL)
+		{
+			return alloc_null();
+		}
+
+		value display = alloc_empty_object();
+
+		alloc_field(display, val_id("name"), alloc_string(displayName));
+
+		SDL_Rect bounds = {0, 0, 0, 0};
+
+		SDL_GetDisplayBounds(id, &bounds);
+
+		alloc_field(display, val_id("bounds"), Rectangle(bounds.x, bounds.y, bounds.w, bounds.h).Value());
+
+		SDL_Rect usable = {0, 0, 0, 0};
+
+		SDL_GetDisplayUsableBounds(id, &usable);
+
+		alloc_field(display, val_id("safeArea"), Rectangle(usable.x, usable.y, usable.w, usable.h).Value());
+
+		const SDL_DisplayMode *displayMode = SDL_GetDesktopDisplayMode(id);
+
+		float pixelDensity = displayMode ? displayMode->pixel_density : 1.0f;
+
+		float contentScale = SDL_GetDisplayContentScale(id);
+
+		if (contentScale == 0.0f)
+		{
+			contentScale = 1.0f;
+		}
+
+#if defined(ANDROID) || defined(IPHONE)
+		float dpi = pixelDensity * contentScale * 160.0f;
+#else
+		float dpi = pixelDensity * contentScale * 96.0f;
+#endif
+
+		alloc_field(display, val_id("dpi"), alloc_float(dpi));
+
+		alloc_field(display, val_id("orientation"), alloc_int((int)SDL_GetCurrentDisplayOrientation(id)));
+
+		DisplayMode mode;
+
+		if (displayMode)
+		{
+			mode.height = displayMode->h;
+
+			switch (displayMode->format)
+			{
+				case SDL_PIXELFORMAT_ARGB8888:
+
+					mode.pixelFormat = ARGB32;
+					break;
+
+				case SDL_PIXELFORMAT_BGRA8888:
+				case SDL_PIXELFORMAT_BGRX8888:
+
+					mode.pixelFormat = BGRA32;
+					break;
+
+				default:
+
+					mode.pixelFormat = RGBA32;
+			}
+
+			mode.refreshRate = displayMode->refresh_rate;
+			mode.width = displayMode->w;
+
+			alloc_field(display, val_id("currentMode"), mode.Value());
+		}
+		else
+		{
+			alloc_field(display, val_id("currentMode"), alloc_null());
+		}
+
+		int numDisplayModes;
+
+		SDL_DisplayMode **displayModes = SDL_GetFullscreenDisplayModes(id, &numDisplayModes);
+
+		value supportedModes = alloc_array(numDisplayModes);
+
+		for (int i = 0; i < numDisplayModes; i++)
+		{
+			const SDL_DisplayMode *sdlDisplayMode = displayModes[i];
+
+			mode.height = sdlDisplayMode->h;
+
+			switch (sdlDisplayMode->format)
+			{
+				case SDL_PIXELFORMAT_ARGB8888:
+
+					mode.pixelFormat = ARGB32;
+					break;
+
+				case SDL_PIXELFORMAT_BGRA8888:
+				case SDL_PIXELFORMAT_BGRX8888:
+
+					mode.pixelFormat = BGRA32;
+					break;
+
+				default:
+
+					mode.pixelFormat = RGBA32;
+			}
+
+			mode.refreshRate = sdlDisplayMode->refresh_rate;
+
+			mode.width = sdlDisplayMode->w;
+
+			val_array_set_i(supportedModes, i, mode.Value());
+		}
+
+		alloc_field(display, val_id("supportedModes"), supportedModes);
+
+		SDL_free(displayModes);
+
+		return display;
 	}
 
 #ifdef HX_WINDOWS
