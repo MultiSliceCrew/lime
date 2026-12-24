@@ -28,7 +28,7 @@ class BuildEnvironment
 		checkedHxcpp = true;
 
 		var hxcppPath = Haxelib.getPath(new Haxelib("hxcpp"));
-		if (hxcppPath == null || hxcppPath == "" || getHaxelibName(hxcppPath) == "libhxcpp") return;
+		if (hxcppPath == null || hxcppPath == "" || getHaxelibName(hxcppPath) == "libhxcpp" || isForkHxcpp(hxcppPath)) return;
 
 		var limePath = Haxelib.getPath(new Haxelib("lime"));
 		var libhxcppPath = Haxelib.getPath(new Haxelib("libhxcpp"));
@@ -38,6 +38,11 @@ class BuildEnvironment
 		{
 			Log.warn(message);
 		}
+	}
+
+	public static function isForkHxcpp(hxcppPath:String):Bool
+	{
+		return FileSystem.exists(Path.combine(hxcppPath, "include/hx/FastJson.h"));
 	}
 
 	/**

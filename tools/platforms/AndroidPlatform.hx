@@ -428,6 +428,7 @@ class AndroidPlatform extends PlatformTarget
 		context.ANDROID_GRADLE_VERSION = project.config.getString("android.gradle-version", "8.14.5");
 		context.ANDROID_GRADLE_PLUGIN = project.config.getString("android.gradle-plugin", "8.13.2");
 		context.ANDROID_COMPRESS_NATIVE_LIBS = project.config.getBool("android.compress-native-libs", false);
+		context.ANDROID_EXIT_REPORT = project.config.getBool("android.exit-report", true);
 		context.ANDROID_USE_ANDROIDX = project.config.getString("android.useAndroidX", "true");
 		context.ANDROID_ENABLE_JETIFIER = project.config.getString("android.enableJetifier", "false");
 		context.ANDROID_GRADLE_PROPERTIES = project.config.getKeyValueArray("android.gradle-properties");

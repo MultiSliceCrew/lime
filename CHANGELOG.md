@@ -4,6 +4,13 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Merged the latest FunkinCrew/lime changes: the new `Sensor` class, gamepad rumble on HTML5, safer strings between Haxe and C++ in `System`, `Font`, `JNI` and `Clipboard`, and macOS 12 as the lowest version. Two mistakes of that version were fixed on the way: `getUniformLocation` and the functions of `JNI` that open a Java field had the wrong argument types, which broke every shader and every Java field.
+- Sensors have to be opened now: `Sensor.getDefault(type)` finds one, `open()` starts it and `close()` stops it, so they no longer use battery when nobody listens. Added `opened`, `x`, `y`, `z`, `Sensor.openSensors`, `Sensor.closeAll()` and sensors on HTML5.
+- Added `lime.system.ExitInfo`: on Android 11 and newer it tells why the application closed the last time (`last`, `history()`), such as a native crash, the system running out of memory or not answering, with the memory it used. The report of a crash is saved in `crashes/android-<date>.log` before the native libraries load, so it is there even when the game closes before the first frame. `<config:android exit-report="false" />` turns it off.
+- `Image.resize` runs in native code and averages every pixel that it covers, weighted by its alpha, so pictures made much smaller are smooth instead of jagged and transparent edges do not get dark or bright.
+- `gaussianBlur` no longer leaves bright or dark edges around transparent pictures.
+- Brought the latest fixes of the official Lime: `Matrix3` and `Matrix4` operations, copying, merging and `threshold` on overlapping areas of the same image, `ThreadPool`, `BytePointer`, fonts that fail to load, the window icon and title, the `Content-Type` of HTTP requests and the paths of asset libraries.
+- Old files are removed from Android builds much faster in projects with thousands of assets.
 - Added `AudioManager.together`: every `AudioSource` played or moved inside it starts on the same sample. Sources started one after the other could be one audio block apart, up to 20 ms on some devices.
 - Added `AudioSource.syncTo`, which puts a source on the exact sample of another one that is playing, with an optional offset, instead of reading one position and writing the other while the music moves on.
 - Added `AudioSource.smoothTime`: the position of the music between audio blocks, with the same average as `currentTime` but moving evenly, for things on screen that follow the music. `currentTime` is exact to the sample now, it was rounded to a 32-bit float of seconds.

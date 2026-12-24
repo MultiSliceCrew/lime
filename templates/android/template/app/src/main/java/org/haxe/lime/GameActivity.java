@@ -106,7 +106,9 @@ public class GameActivity extends SDLActivity {
 	@SuppressWarnings("deprecation")
 	protected void onCreate (Bundle state) {
 
-		super.onCreate (state);
+		::if ANDROID_EXIT_REPORT::ExitReport.collect (this);
+
+		::end::super.onCreate (state);
 
 		instance = this;
 
