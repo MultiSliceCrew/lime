@@ -93,16 +93,18 @@ abstract Matrix3(Float32Array) to Float32Array
 	public function concat(m:Matrix3):Void
 	{
 		var a1 = a * m.a + b * m.c;
-		b = a * m.b + b * m.d;
-		a = a1;
-
+		var b1 = a * m.b + b * m.d;
 		var c1 = c * m.a + d * m.c;
-		d = c * m.b + d * m.d;
-		c = c1;
-
+		var d1 = c * m.b + d * m.d;
 		var tx1 = tx * m.a + ty * m.c + m.tx;
-		ty = tx * m.b + ty * m.d + m.ty;
+		var ty1 = tx * m.b + ty * m.d + m.ty;
+
+		a = a1;
+		b = b1;
+		c = c1;
+		d = d1;
 		tx = tx1;
+		ty = ty1;
 	}
 
 	/**
@@ -327,8 +329,9 @@ abstract Matrix3(Float32Array) to Float32Array
 	{
 		if (result == null)
 			result = new Vector2();
-		result.x = Vector2.x * a + Vector2.y * c;
-		result.y = Vector2.x * b + Vector2.y * d;
+		var x = Vector2.x, y = Vector2.y;
+		result.x = x * a + y * c;
+		result.y = x * b + y * d;
 		return result;
 	}
 
@@ -555,8 +558,9 @@ abstract Matrix3(Float32Array) to Float32Array
 	{
 		if (result == null)
 			result = new Vector2();
-		result.x = pos.x * a + pos.y * c + tx;
-		result.y = pos.x * b + pos.y * d + ty;
+		var x = pos.x, y = pos.y;
+		result.x = x * a + y * c + tx;
+		result.y = x * b + y * d + ty;
 		return result;
 	}
 

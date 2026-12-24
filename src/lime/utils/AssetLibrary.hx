@@ -1,5 +1,7 @@
 package lime.utils;
 
+import haxe.io.Path;
+
 import lime.app.Event;
 import lime.app.Future;
 import lime.app.Promise;
@@ -182,7 +184,12 @@ class AssetLibrary
 		}
 		else if (cachedText.exists(id))
 		{
-			var bytes = Bytes.ofString(cachedText.get(id));
+			var text = cachedText.get(id);
+
+			if (text == null)
+				return null;
+
+			var bytes = Bytes.ofString(text);
 			#if (html5 && js)
 			cachedBytes.set(id, bytes);
 			#end
@@ -433,6 +440,10 @@ class AssetLibrary
 		else if (classTypes.exists(id))
 		{
 			return Future.withValue(Type.createInstance(classTypes.get(id), []));
+		}
+		else if (cachedText.exists(id) && getPath(id) == null)
+		{
+			return Future.withValue(getBytes(id));
 		}
 		else
 		{
@@ -771,7 +782,7 @@ class AssetLibrary
 		if (basePath == null)
 			basePath = "";
 		if (basePath != "")
-			basePath += "/";
+			basePath = Path.addTrailingSlash(basePath);
 
 		for (asset in manifest.assets)
 		{
@@ -826,19 +837,48 @@ class AssetLibrary
 
 	@:noCompletion private function __resolvePath(path:String):String
 	{
-		path = StringTools.replace(path, "\\", "/");
+		var root = "";
+		var query = "";
 
-		var colonIdx:Int = path.indexOf(":");
-		if (StringTools.startsWith(path, "http") && colonIdx > 0)
+		var schemeIdx = path.indexOf("://");
+
+		if (schemeIdx > 1 && path.indexOf("/") == schemeIdx + 1)
 		{
-			var lastSlashIdx:Int = colonIdx + 3;
-			var httpSection:String = path.substr(0, lastSlashIdx);
-			path = httpSection + StringTools.replace(path.substr(lastSlashIdx), "//", "/");
+			var queryIdx = path.indexOf("?");
+
+			if (queryIdx > -1)
+			{
+				query = path.substr(queryIdx);
+				path = path.substr(0, queryIdx);
+			}
+
+			path = StringTools.replace(path, "\\", "/");
+
+			var hostEnd = path.indexOf("/", schemeIdx + 3);
+			if (hostEnd == -1) hostEnd = path.length;
+			root = path.substr(0, hostEnd);
+			path = path.substr(hostEnd);
 		}
 		else
 		{
-			path = StringTools.replace(path, "//", "/");
+			path = StringTools.replace(path, "\\", "/");
+
+			#if windows
+			if (StringTools.startsWith(path, "//") && path.charAt(2) != "/")
+			{
+				var shareIdx = path.indexOf("/", 2);
+				var shareEnd = shareIdx > -1 ? path.indexOf("/", shareIdx + 1) : -1;
+
+				if (shareEnd > -1)
+				{
+					root = path.substr(0, shareEnd);
+					path = path.substr(shareEnd);
+				}
+			}
+			#end
 		}
+
+		path = StringTools.replace(path, "//", "/");
 
 		#if android
 		if (StringTools.startsWith(path, "./"))
@@ -880,7 +920,7 @@ class AssetLibrary
 			path = newPath.join("/");
 		}
 
-		return path;
+		return root + path + query;
 	}
 
 	// Event Handlers

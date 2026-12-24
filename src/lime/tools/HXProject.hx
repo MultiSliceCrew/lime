@@ -191,11 +191,7 @@ class HXProject extends Script
 		}
 		else
 		{
-			environment = Sys.environment();
-			for (conflict in ["android", "cpp", "html5", "ios", "linux", "mac", "windows"])
-			{
-				environment.remove(conflict);
-			}
+			environment = getSystemEnvironment();
 		}
 
 		if (_projectFilePath != null)
@@ -246,20 +242,14 @@ class HXProject extends Script
 		project.config = config.clone();
 		project.debug = debug;
 
-		for (key in defines.keys())
-		{
-			project.defines.set(key, defines.get(key));
-		}
+		project.defines = MapTools.copy(defines);
 
 		for (dependency in dependencies)
 		{
 			project.dependencies.push(dependency.clone());
 		}
 
-		for (key in environment.keys())
-		{
-			project.environment.set(key, environment.get(key));
-		}
+		project.environment = MapTools.copy(environment);
 
 		project.excludeArchitectures = excludeArchitectures.copy();
 
@@ -336,10 +326,7 @@ class HXProject extends Script
 
 		project.target = target;
 
-		for (key in targetFlags.keys())
-		{
-			project.targetFlags.set(key, targetFlags.get(key));
-		}
+		project.targetFlags = MapTools.copy(targetFlags);
 
 		for (key in targetHandlers.keys())
 		{
@@ -530,10 +517,7 @@ class HXProject extends Script
 
 		if (project != null)
 		{
-			for (key in project.environment.keys())
-			{
-				Sys.putEnv(key, project.environment[key]);
-			}
+			useEnvironment(project.environment);
 
 			var defines = MapTools.copyDynamic(userDefines);
 			MapTools.copyKeys(project.defines, defines);
@@ -1003,6 +987,10 @@ class HXProject extends Script
 			environment.remove(name);
 			value = "";
 		}
+		else
+		{
+			environment.set(name, value);
+		}
 
 		if (name == "HAXELIB_PATH")
 		{
@@ -1035,11 +1023,53 @@ class HXProject extends Script
 		{
 			Sys.putEnv(name, value);
 		}
+	}
 
-		if (value != "")
+	private static function useEnvironment(environment:Map<String, String>):Void
+	{
+		if (_environment != null)
 		{
-			environment.set(name, value);
+			for (key in [for (key in _environment.keys()) key])
+			{
+				if (!environment.exists(key))
+				{
+					_environment.remove(key);
+					Sys.putEnv(key, "");
+				}
+			}
 		}
+
+		for (key in environment.keys())
+		{
+			var value = environment.get(key);
+			if (_environment != null) _environment.set(key, value);
+			Sys.putEnv(key, value);
+		}
+	}
+
+	@:noCompletion public static function getSystemEnvironment():Map<String, String>
+	{
+		var environment = Sys.environment();
+
+		for (conflict in [
+			"air",
+			"android",
+			"cpp",
+			"flash",
+			"hl",
+			"html5",
+			"ios",
+			"linux",
+			"mac",
+			"neko",
+			"webassembly",
+			"windows"
+		])
+		{
+			environment.remove(conflict);
+		}
+
+		return environment;
 	}
 
 	// Getters & Setters
@@ -1313,9 +1343,11 @@ class HXProject extends Script
 				name += ":" + version;
 			}
 
-			if (Haxelib.pathOverrides.exists(name))
+			var overridden = Haxelib.pathOverrides.exists(haxelib.name) ? haxelib.name : name;
+
+			if (Haxelib.pathOverrides.exists(overridden))
 			{
-				var path = Haxelib.pathOverrides.get(name);
+				var path = Haxelib.pathOverrides.get(overridden);
 				var jsonPath = Path.combine(path, "haxelib.json");
 				var extraParamsPath = Path.combine(path, "extraParams.hxml");
 

@@ -105,10 +105,12 @@ abstract BytePointer(BytePointerData) from BytePointerData to BytePointerData
 
 	@:to @:noCompletion public static function toUInt8Array(bytePointer:BytePointer):UInt8Array
 	{
+		if (bytePointer == null || bytePointer.bytes == null) return null;
+
 		#if (js && !doc_gen)
-		return new UInt8Array(bytePointer.bytes.getData(), Std.int(bytePointer.offset / 8));
+		return new UInt8Array(bytePointer.bytes.getData(), bytePointer.offset);
 		#else
-		return new UInt8Array(bytePointer.bytes, Std.int(bytePointer.offset / 8));
+		return new UInt8Array(bytePointer.bytes, bytePointer.offset);
 		#end
 	}
 
@@ -118,9 +120,9 @@ abstract BytePointer(BytePointerData) from BytePointerData to BytePointerData
 			return null;
 
 		#if (js && !doc_gen)
-		return new UInt8ClampedArray(bytePointer.bytes.getData(), Std.int(bytePointer.offset / 8));
+		return new UInt8ClampedArray(bytePointer.bytes.getData(), bytePointer.offset);
 		#else
-		return new UInt8ClampedArray(bytePointer.bytes, Std.int(bytePointer.offset / 8));
+		return new UInt8ClampedArray(bytePointer.bytes, bytePointer.offset);
 		#end
 	}
 
@@ -130,9 +132,9 @@ abstract BytePointer(BytePointerData) from BytePointerData to BytePointerData
 			return null;
 
 		#if (js && !doc_gen)
-		return new Int8Array(bytePointer.bytes.getData(), Std.int(bytePointer.offset / 8));
+		return new Int8Array(bytePointer.bytes.getData(), bytePointer.offset);
 		#else
-		return new Int8Array(bytePointer.bytes, Std.int(bytePointer.offset / 8));
+		return new Int8Array(bytePointer.bytes, bytePointer.offset);
 		#end
 	}
 
@@ -142,9 +144,9 @@ abstract BytePointer(BytePointerData) from BytePointerData to BytePointerData
 			return null;
 
 		#if (js && !doc_gen)
-		return new UInt16Array(bytePointer.bytes.getData(), Std.int(bytePointer.offset / 16));
+		return new UInt16Array(bytePointer.bytes.getData(), bytePointer.offset);
 		#else
-		return new UInt16Array(bytePointer.bytes, Std.int(bytePointer.offset / 16));
+		return new UInt16Array(bytePointer.bytes, bytePointer.offset);
 		#end
 	}
 
@@ -154,9 +156,9 @@ abstract BytePointer(BytePointerData) from BytePointerData to BytePointerData
 			return null;
 
 		#if (js && !doc_gen)
-		return new Int16Array(bytePointer.bytes.getData(), Std.int(bytePointer.offset / 16));
+		return new Int16Array(bytePointer.bytes.getData(), bytePointer.offset);
 		#else
-		return new Int16Array(bytePointer.bytes, Std.int(bytePointer.offset / 16));
+		return new Int16Array(bytePointer.bytes, bytePointer.offset);
 		#end
 	}
 
@@ -166,9 +168,9 @@ abstract BytePointer(BytePointerData) from BytePointerData to BytePointerData
 			return null;
 
 		#if (js && !doc_gen)
-		return new UInt32Array(bytePointer.bytes.getData(), Std.int(bytePointer.offset / 32));
+		return new UInt32Array(bytePointer.bytes.getData(), bytePointer.offset);
 		#else
-		return new UInt32Array(bytePointer.bytes, Std.int(bytePointer.offset / 32));
+		return new UInt32Array(bytePointer.bytes, bytePointer.offset);
 		#end
 	}
 
@@ -178,9 +180,9 @@ abstract BytePointer(BytePointerData) from BytePointerData to BytePointerData
 			return null;
 
 		#if (js && !doc_gen)
-		return new Int32Array(bytePointer.bytes.getData(), Std.int(bytePointer.offset / 32));
+		return new Int32Array(bytePointer.bytes.getData(), bytePointer.offset);
 		#else
-		return new Int32Array(bytePointer.bytes, Std.int(bytePointer.offset / 32));
+		return new Int32Array(bytePointer.bytes, bytePointer.offset);
 		#end
 	}
 
@@ -190,9 +192,9 @@ abstract BytePointer(BytePointerData) from BytePointerData to BytePointerData
 			return null;
 
 		#if (js && !doc_gen)
-		return new Float32Array(bytePointer.bytes.getData(), Std.int(bytePointer.offset / 32));
+		return new Float32Array(bytePointer.bytes.getData(), bytePointer.offset);
 		#else
-		return new Float32Array(bytePointer.bytes, Std.int(bytePointer.offset / 32));
+		return new Float32Array(bytePointer.bytes, bytePointer.offset);
 		#end
 	}
 
@@ -202,9 +204,9 @@ abstract BytePointer(BytePointerData) from BytePointerData to BytePointerData
 			return null;
 
 		#if (js && !doc_gen)
-		return new Float64Array(bytePointer.bytes.getData(), Std.int(bytePointer.offset / 64));
+		return new Float64Array(bytePointer.bytes.getData(), bytePointer.offset);
 		#else
-		return new Float64Array(bytePointer.bytes, Std.int(bytePointer.offset / 64));
+		return new Float64Array(bytePointer.bytes, bytePointer.offset);
 		#end
 	}
 }

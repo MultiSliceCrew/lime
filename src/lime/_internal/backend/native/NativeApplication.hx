@@ -510,7 +510,7 @@ class NativeApplication
 
 		if (sensor != null)
 		{
-			sensor.onUpdate.dispatch(sensorEventInfo.x, sensorEventInfo.y, sensorEventInfo.z);
+			sensor.__update(sensorEventInfo.x, sensorEventInfo.y, sensorEventInfo.z);
 		}
 	}
 

@@ -395,6 +395,10 @@ class Image
 		if (sourceRect.width <= 0 || sourceRect.height <= 0)
 			return;
 
+		if (alphaImage == this
+			&& alphaPoint != null
+			&& __writesOver(new Rectangle(alphaPoint.x, alphaPoint.y, sourceRect.width, sourceRect.height), destPoint)) alphaImage = clone();
+
 		if (sourceImage == this && destPoint.x < sourceRect.right && destPoint.y < sourceRect.bottom)
 		{
 			// TODO: Optimize further?
@@ -550,6 +554,9 @@ class Image
 			return null;
 		var image = new Image();
 		image.__fromBase64(base64, type);
+		#if !(js && html5)
+		if (image.buffer == null) return null;
+		#end
 		return image;
 	}
 
@@ -875,6 +882,8 @@ class Image
 		if (buffer == null || sourceImage == null)
 			return;
 
+		if (sourceImage == this && sourceRect != null && destPoint != null && __writesOver(sourceRect, destPoint)) sourceImage = clone();
+
 		switch (type)
 		{
 			case CANVAS:
@@ -1145,6 +1154,8 @@ class Image
 		if (buffer == null || sourceImage == null || sourceRect == null)
 			return 0;
 
+		if (sourceImage == this && destPoint != null && __writesOver(sourceRect, destPoint)) sourceImage = clone();
+
 		switch (type)
 		{
 			case CANVAS, DATA:
@@ -1161,9 +1172,18 @@ class Image
 		return 0;
 	}
 
+	@:noCompletion private static function __writesOver(rect:Rectangle, destPoint:Vector2):Bool
+	{
+		return (destPoint.x != rect.x || destPoint.y != rect.y)
+			&& destPoint.x < rect.right
+			&& destPoint.y < rect.bottom
+			&& destPoint.x + rect.width > rect.x
+			&& destPoint.y + rect.height > rect.y;
+	}
+
 	@:noCompletion private function __clipRect(r:Rectangle):Rectangle
 	{
-		if (r == null)
+		if (r == null || r.width <= 0 || r.height <= 0)
 			return null;
 
 		if (r.x < 0)

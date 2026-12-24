@@ -211,13 +211,13 @@ class NativeHTTPRequest
 			http.setPostData(data.toString());
 		}
 
-		var contentType:String = parent.contentType;
+		var contentType:String = null;
 
 		if (parent.headers != null)
 		{
 			for (header in parent.headers)
 			{
-				if (header.name == "Content-Type")
+				if (Std.string(header.name).toLowerCase() == "content-type")
 				{
 					contentType = header.value;
 				}
@@ -226,6 +226,11 @@ class NativeHTTPRequest
 					http.setHeader(header.name, header.value);
 				}
 			}
+		}
+
+		if (parent.contentType != null && (contentType == null || parent.contentType != "application/x-www-form-urlencoded"))
+		{
+			contentType = parent.contentType;
 		}
 
 		if (contentType != null)

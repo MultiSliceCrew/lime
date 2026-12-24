@@ -261,8 +261,7 @@ import lime.utils.Bytes;
 				if (libPath == null)
 					libPath = id;
 
-				var path = Path.join([basePath, libPath]);
-				path = __cacheBreak(path);
+				var path = __cacheBreak(__resolvePath(basePath + libPath));
 
 				var packedData_onProgress = load_onProgress.bind(this.id);
 

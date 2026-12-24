@@ -124,7 +124,7 @@ class HTML5HTTPRequest
 
 		for (header in parent.headers)
 		{
-			if (header.name == "Content-Type")
+			if (header.name.toLowerCase() == "content-type")
 			{
 				contentType = header.value;
 			}
@@ -134,7 +134,7 @@ class HTML5HTTPRequest
 			}
 		}
 
-		if (parent.contentType != null)
+		if (parent.contentType != null && (contentType == null || parent.contentType != "application/x-www-form-urlencoded"))
 		{
 			contentType = parent.contentType;
 		}

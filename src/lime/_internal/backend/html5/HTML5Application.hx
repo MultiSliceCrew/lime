@@ -1,7 +1,5 @@
 package lime._internal.backend.html5;
 
-import js.html.DeviceMotionEvent;
-import js.html.DeviceOrientationEvent;
 import js.html.KeyboardEvent;
 import js.html.MediaQueryList;
 import js.html.MediaQueryListEvent;

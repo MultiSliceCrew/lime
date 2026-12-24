@@ -595,3 +595,173 @@ int lime_image_util_blur_alpha (uint8_t* px, int width, int height, int alphaOff
 	return 1;
 
 }
+
+typedef struct {
+
+	int first;
+	int count;
+	float* weights;
+
+} ResizeWeights;
+
+static ResizeWeights* createResizeWeights (int from, int to) {
+
+	const double scale = (double)from / to;
+	const double support = scale > 1.0 ? scale : 1.0;
+	const int stride = (int)ceil (support) * 2 + 2;
+	ResizeWeights* list = (ResizeWeights*)malloc ((sizeof (ResizeWeights) + sizeof (float) * stride) * (size_t)to);
+	float* weights;
+	int i, j;
+
+	if (!list) return NULL;
+	weights = (float*)(list + to);
+
+	for (i = 0; i < to; i++, weights += stride) {
+
+		const double center = (i + 0.5) * scale;
+		int first = (int)floor (center - support);
+		int last = (int)ceil (center + support);
+		double total = 0;
+
+		if (first < 0) first = 0;
+		if (last > from) last = from;
+		list[i].first = first;
+		list[i].count = last - first;
+		list[i].weights = weights;
+
+		for (j = first; j < last; j++) {
+
+			double weight = 1.0 - fabs (j + 0.5 - center) / support;
+			if (weight < 0) weight = 0;
+			weights[j - first] = (float)weight;
+			total += weight;
+
+		}
+
+		for (j = 0; j < last - first; j++) weights[j] = (float)(weights[j] / total);
+
+	}
+
+	return list;
+
+}
+
+static void resizeRow (float* dest, int destWidth, const uint8_t* source, const ResizeWeights* columns, int alphaOffset, int premultiplied) {
+
+	const int colorOffset = alphaOffset == 0 ? 1 : 0;
+	int x, i;
+
+	for (x = 0; x < destWidth; x++, dest += 4) {
+
+		const float* weights = columns[x].weights;
+		const uint8_t* p = source + (size_t)columns[x].first * 4;
+		const int count = columns[x].count;
+		float red = 0, green = 0, blue = 0, alpha = 0;
+
+		for (i = 0; i < count; i++, p += 4) {
+
+			const float a = p[alphaOffset] * weights[i];
+			const float weight = premultiplied ? weights[i] : a * (1.0f / 255.0f);
+			red += p[colorOffset] * weight;
+			green += p[colorOffset + 1] * weight;
+			blue += p[colorOffset + 2] * weight;
+			alpha += a;
+
+		}
+
+		dest[0] = red;
+		dest[1] = green;
+		dest[2] = blue;
+		dest[3] = alpha;
+
+	}
+
+}
+
+int lime_image_util_resize (uint8_t* dest, const uint8_t* source, const int* params) {
+
+	const int destWidth = params[0], destHeight = params[1];
+	const size_t stride = (size_t)params[2] * 4;
+	const int width = params[4], height = params[5];
+	const int alphaOffset = params[6], premultiplied = params[7];
+	const int colorOffset = alphaOffset == 0 ? 1 : 0;
+	const size_t rowSize = (size_t)destWidth * 4;
+	ResizeWeights *columns, *rows;
+	float *memory, *sums;
+	int *cached;
+	int x, y, i, slots = 0;
+	size_t k;
+
+	if (!dest || !source || destWidth <= 0 || destHeight <= 0 || width <= 0 || height <= 0) return 0;
+
+	source += (size_t)params[3] * 4;
+	columns = createResizeWeights (width, destWidth);
+	rows = createResizeWeights (height, destHeight);
+
+	if (rows) for (y = 0; y < destHeight; y++) if (rows[y].count > slots) slots = rows[y].count;
+
+	memory = columns && rows ? (float*)malloc (sizeof (float) * rowSize * ((size_t)slots + 1)) : NULL;
+	cached = columns && rows ? (int*)malloc (sizeof (int) * (size_t)slots) : NULL;
+
+	if (!memory || !cached) {
+
+		free (columns);
+		free (rows);
+		free (memory);
+		free (cached);
+		return 0;
+
+	}
+
+	sums = memory + rowSize * slots;
+	for (i = 0; i < slots; i++) cached[i] = -1;
+
+	for (y = 0; y < destHeight; y++) {
+
+		memset (sums, 0, sizeof (float) * rowSize);
+
+		for (i = 0; i < rows[y].count; i++) {
+
+			const int row = rows[y].first + i;
+			const int slot = row % slots;
+			const float weight = rows[y].weights[i];
+			float* values = memory + rowSize * slot;
+
+			if (cached[slot] != row) {
+
+				resizeRow (values, destWidth, source + stride * row, columns, alphaOffset, premultiplied);
+				cached[slot] = row;
+
+			}
+
+			for (k = 0; k < rowSize; k++) sums[k] += values[k] * weight;
+
+		}
+
+		for (x = 0; x < destWidth; x++, dest += 4) {
+
+			const float* sum = sums + (size_t)x * 4;
+			const int alpha = (int)(sum[3] + 0.5f);
+			const float scale = premultiplied ? 1.0f : (alpha > 0 ? 255.0f / sum[3] : 0.0f);
+			const int limit = premultiplied ? alpha : 255;
+
+			for (i = 0; i < 3; i++) {
+
+				const int value = (int)(sum[i] * scale + 0.5f);
+				dest[colorOffset + i] = (uint8_t)(value > limit ? limit : value);
+
+			}
+
+			dest[alphaOffset] = (uint8_t)(alpha > 255 ? 255 : alpha);
+
+		}
+
+	}
+
+	free (columns);
+	free (rows);
+	free (memory);
+	free (cached);
+	return 1;
+
+}

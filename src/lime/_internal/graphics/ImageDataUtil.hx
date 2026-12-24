@@ -16,6 +16,7 @@ import lime.math.Vector4;
 import lime.system.Endian;
 import lime.utils.BytePointer;
 import lime.utils.DataPointer;
+import lime.utils.Float32Array;
 import lime.utils.Int32Array;
 import lime.utils.UInt8Array;
 #if (lime_cffi && cpp && !macro)
@@ -771,30 +772,36 @@ class ImageDataUtil
 	public static function gaussianBlur(image:Image, sourceImage:Image, sourceRect:Rectangle, destPoint:Vector2, blurX:Float = 4, blurY:Float = 4,
 			quality:Int = 1, strength:Float = 1, color:Null<Int> = null):Image
 	{
-		// TODO: Support sourceRect better, do not modify sourceImage, create C++ implementation for native
-
-		// TODO: Faster approach
 		var imagePremultiplied = image.premultiplied;
-		if (imagePremultiplied)
-			image.premultiplied = false;
 
-		// TODO: Use ImageDataView
-
-		// if (image.buffer.premultiplied || sourceImage.buffer.premultiplied) {
-		// 	// TODO: Better handling of premultiplied alpha
-		// 	throw "Pre-multiplied bitmaps are not supported";
-
-		// }
-
-		StackBlur.blur(image, sourceImage, sourceRect, destPoint, blurX, blurY, quality);
-
-		if (strength != 1)
+		if (sourceImage != null)
 		{
-			// as in Flash, the blurred alpha is multiplied by the strength, over the pixels StackBlur wrote
+			image.copyPixels(sourceImage, sourceRect, destPoint);
+		}
+
+		if (!__isWholeBuffer(image) && image.width > 0 && image.height > 0)
+		{
+			var part = new Image(null, 0, 0, image.width, image.height, 0);
+			part.copyPixels(image, image.rect, new Vector2());
+			gaussianBlur(part, null, part.rect, new Vector2(), blurX, blurY, quality, strength, color);
+			image.copyPixels(part, part.rect, new Vector2());
+			return image;
+		}
+
+		var blurs = StackBlur.canBlur(image, blurX, blurY);
+		image.premultiplied = blurs;
+
+		if (blurs)
+		{
+			StackBlur.blurPixels(image, blurX, blurY, quality);
+			image.buffer.premultiplied = false;
+		}
+
+		if (strength != 1 && image.data != null)
+		{
 			var data = image.data;
-			var alphaOffset = image.buffer.format == ARGB32 ? 0 : 3;
-			var end = __isWholeBuffer(image) ? data.length : Std.int(Math.min(Std.int(sourceRect.width) * Std.int(sourceRect.height) * 4, data.length));
-			var i = alphaOffset;
+			var i = image.buffer.format == ARGB32 ? 0 : 3;
+			var end = data.length;
 
 			while (i < end)
 			{
@@ -1151,62 +1158,39 @@ class ImageDataUtil
 		var buffer = image.buffer;
 		if (buffer.width == newWidth && buffer.height == newHeight)
 			return;
-		var newBuffer = new ImageBuffer(new UInt8Array(newWidth * newHeight * 4), newWidth, newHeight);
 
-		var imageWidth = image.width;
-		var imageHeight = image.height;
+		var newData = new UInt8Array((newWidth > 0 ? newWidth : 0) * (newHeight > 0 ? newHeight : 0) * 4);
 
-		var data = image.data;
-		var newData = newBuffer.data;
-		var sourceIndex:Int, sourceIndexX:Int, sourceIndexY:Int, sourceIndexXY:Int, index:Int;
-		var sourceX:Int, sourceY:Int;
-		var u:Float, v:Float, uRatio:Float, vRatio:Float, uOpposite:Float, vOpposite:Float;
-
-		for (y in 0...newHeight)
+		if (newData.length > 0 && image.width > 0 && image.height > 0 && image.data != null)
 		{
-			for (x in 0...newWidth)
+			var stride = buffer.width;
+			var offset = image.offsetY * stride + image.offsetX;
+			var alphaOffset = buffer.format == ARGB32 ? 0 : 3;
+			var resized = false;
+
+			#if (lime_cffi && cpp && !macro)
+			if (nativeEnabled && (offset + (image.height - 1) * stride + image.width) * 4 <= buffer.data.length)
 			{
-				// TODO: Handle more color formats
+				var params = new Int32Array(8);
+				params[0] = newWidth;
+				params[1] = newHeight;
+				params[2] = stride;
+				params[3] = offset;
+				params[4] = image.width;
+				params[5] = image.height;
+				params[6] = alphaOffset;
+				params[7] = buffer.premultiplied ? 1 : 0;
+				resized = NativeCFFI.lime_image_data_util_resize(__pointer(newData), __pointer(buffer.data), __pointer(params));
+			}
+			#end
 
-				u = ((x + 0.5) / newWidth) * imageWidth - 0.5;
-				v = ((y + 0.5) / newHeight) * imageHeight - 0.5;
-
-				sourceX = Std.int(u);
-				sourceY = Std.int(v);
-
-				sourceIndex = (sourceY * imageWidth + sourceX) * 4;
-				sourceIndexX = (sourceX < imageWidth - 1) ? sourceIndex + 4 : sourceIndex;
-				sourceIndexY = (sourceY < imageHeight - 1) ? sourceIndex + (imageWidth * 4) : sourceIndex;
-				sourceIndexXY = (sourceIndexX != sourceIndex) ? sourceIndexY + 4 : sourceIndexY;
-
-				index = (y * newWidth + x) * 4;
-
-				uRatio = u - sourceX;
-				vRatio = v - sourceY;
-				uOpposite = 1 - uRatio;
-				vOpposite = 1 - vRatio;
-
-				newData[index] = Std.int((data[sourceIndex] * uOpposite + data[sourceIndexX] * uRatio) * vOpposite
-					+ (data[sourceIndexY] * uOpposite + data[sourceIndexXY] * uRatio) * vRatio);
-				newData[index + 1] = Std.int((data[sourceIndex + 1] * uOpposite + data[sourceIndexX + 1] * uRatio) * vOpposite
-					+ (data[sourceIndexY + 1] * uOpposite + data[sourceIndexXY + 1] * uRatio) * vRatio);
-				newData[index + 2] = Std.int((data[sourceIndex + 2] * uOpposite + data[sourceIndexX + 2] * uRatio) * vOpposite
-					+ (data[sourceIndexY + 2] * uOpposite + data[sourceIndexXY + 2] * uRatio) * vRatio);
-
-				// Maybe it would be better to not weigh colors with an alpha of zero, but the below should help prevent black fringes caused by transparent pixels made visible
-
-				if (data[sourceIndexX + 3] == 0 || data[sourceIndexY + 3] == 0 || data[sourceIndexXY + 3] == 0)
-				{
-					newData[index + 3] = 0;
-				}
-				else
-				{
-					newData[index + 3] = data[sourceIndex + 3];
-				}
+			if (!resized)
+			{
+				__resize(newData, newWidth, newHeight, buffer.data, stride, offset, image.width, image.height, alphaOffset, buffer.premultiplied);
 			}
 		}
 
-		buffer.data = newBuffer.data;
+		buffer.data = newData;
 		buffer.width = newWidth;
 		buffer.height = newHeight;
 
@@ -1219,6 +1203,106 @@ class ImageDataUtil
 
 		image.dirty = true;
 		image.version++;
+	}
+
+	private static function __resizeWeights(from:Int, to:Int):Array<Array<Float>>
+	{
+		var scale = from / to;
+		var support = scale > 1 ? scale : 1;
+		var list = [];
+
+		for (i in 0...to)
+		{
+			var center = (i + 0.5) * scale;
+			var first = Std.int(Math.max(Math.floor(center - support), 0));
+			var last = Std.int(Math.min(Math.ceil(center + support), from));
+			var weights:Array<Float> = [first];
+			var total = 0.0;
+
+			for (j in first...last)
+			{
+				var weight = 1 - Math.abs(j + 0.5 - center) / support;
+				if (weight < 0) weight = 0;
+				weights.push(weight);
+				total += weight;
+			}
+
+			for (j in 1...weights.length)
+				weights[j] /= total;
+
+			list.push(weights);
+		}
+
+		return list;
+	}
+
+	private static function __resize(dest:UInt8Array, destWidth:Int, destHeight:Int, source:UInt8Array, stride:Int, offset:Int, width:Int, height:Int,
+			alphaOffset:Int, premultiplied:Bool):Void
+	{
+		var columns = __resizeWeights(width, destWidth);
+		var rows = __resizeWeights(height, destHeight);
+		var middle = new Float32Array(destWidth * height * 4);
+		var colorOffset = alphaOffset == 0 ? 1 : 0;
+		var sum0:Float, sum1:Float, sum2:Float, sumAlpha:Float, index = 0;
+
+		for (y in 0...height)
+		{
+			for (x in 0...destWidth)
+			{
+				var weights = columns[x];
+				var p = (offset + y * stride + Std.int(weights[0])) * 4;
+				sum0 = sum1 = sum2 = sumAlpha = 0;
+
+				for (i in 1...weights.length)
+				{
+					var alpha = source[p + alphaOffset] * weights[i];
+					var weight = premultiplied ? weights[i] : alpha / 255;
+					sum0 += source[p + colorOffset] * weight;
+					sum1 += source[p + colorOffset + 1] * weight;
+					sum2 += source[p + colorOffset + 2] * weight;
+					sumAlpha += alpha;
+					p += 4;
+				}
+
+				middle[index++] = sum0;
+				middle[index++] = sum1;
+				middle[index++] = sum2;
+				middle[index++] = sumAlpha;
+			}
+		}
+
+		index = 0;
+
+		for (y in 0...destHeight)
+		{
+			var weights = rows[y];
+
+			for (x in 0...destWidth)
+			{
+				var p = (Std.int(weights[0]) * destWidth + x) * 4;
+				sum0 = sum1 = sum2 = sumAlpha = 0;
+
+				for (i in 1...weights.length)
+				{
+					sum0 += middle[p] * weights[i];
+					sum1 += middle[p + 1] * weights[i];
+					sum2 += middle[p + 2] * weights[i];
+					sumAlpha += middle[p + 3] * weights[i];
+					p += destWidth * 4;
+				}
+
+				var alpha = Std.int(sumAlpha + 0.5);
+				var scale = premultiplied ? 1.0 : (sumAlpha > 0 ? 255 / sumAlpha : 0);
+				var limit = premultiplied ? alpha : 255;
+				var red = Std.int(sum0 * scale + 0.5), green = Std.int(sum1 * scale + 0.5), blue = Std.int(sum2 * scale + 0.5);
+				if (alpha == 0 && !premultiplied) red = green = blue = 0;
+				dest[index + alphaOffset] = alpha > 255 ? 255 : alpha;
+				dest[index + colorOffset] = red > limit ? limit : red;
+				dest[index + colorOffset + 1] = green > limit ? limit : green;
+				dest[index + colorOffset + 2] = blue > limit ? limit : blue;
+				index += 4;
+			}
+		}
 	}
 
 	public static function resizeBuffer(image:Image, newWidth:Int, newHeight:Int):Void
@@ -1475,6 +1559,8 @@ class ImageDataUtil
 				_threshold = threshold;
 		}
 
+		if (!image.transparent) _color.a = 0xFF;
+
 		var _operation = switch (operation)
 		{
 			case "!=": NOT_EQUALS;
@@ -1546,7 +1632,7 @@ class ImageDataUtil
 			}
 		}
 
-		if (hits > 0)
+		if (hits > 0 || copySource)
 		{
 			image.dirty = true;
 			image.version++;

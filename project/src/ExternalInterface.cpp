@@ -1278,6 +1278,11 @@ namespace lime
 		return lime_image_util_blur_alpha((uint8_t*)(uintptr_t)data, width, height, alphaOffset, radiusX, radiusY, iterations, (const uint8_t*)(uintptr_t)palette) != 0;
 	}
 
+	bool lime_image_data_util_resize(double dest, double source, double params)
+	{
+		return lime_image_util_resize((uint8_t*)(uintptr_t)dest, (const uint8_t*)(uintptr_t)source, (const int*)(uintptr_t)params) != 0;
+	}
+
 	int lime_system_get_device_form()
 	{
 		return System::GetDeviceForm();
@@ -2128,6 +2133,7 @@ namespace lime
 	DEFINE_PRIME4v(lime_image_data_util_copy);
 	DEFINE_PRIME6(lime_image_data_util_stack_blur);
 	DEFINE_PRIME8(lime_image_data_util_blur_alpha);
+	DEFINE_PRIME3(lime_image_data_util_resize);
 	DEFINE_PRIME0(lime_system_get_device_vendor);
 	DEFINE_PRIME3(lime_system_get_directory);
 	DEFINE_PRIME1(lime_system_get_display);

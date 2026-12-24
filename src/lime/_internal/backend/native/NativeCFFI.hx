@@ -141,6 +141,7 @@ class NativeCFFI
 	private static final lime_image_data_util_copy = Prime.load("lime", "lime_image_data_util_copy", "dddbv");
 	private static final lime_image_data_util_stack_blur = Prime.load("lime", "lime_image_data_util_stack_blur", "diiiiib");
 	private static final lime_image_data_util_blur_alpha = Prime.load("lime", "lime_image_data_util_blur_alpha", "diiiiiidb");
+	private static final lime_image_data_util_resize = Prime.load("lime", "lime_image_data_util_resize", "dddb");
 	private static final lime_system_get_device_vendor = Prime.load("lime", "lime_system_get_device_vendor", "o");
 	private static final lime_system_get_directory = Prime.load("lime", "lime_system_get_directory", "iooo");
 	private static final lime_system_get_display = Prime.load("lime", "lime_system_get_display", "io");

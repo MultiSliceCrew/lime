@@ -29,6 +29,23 @@ class StackBlur
 		17, 16, 17, 17, 16, 17, 15, 16, 17, 14, 17, 16, 15, 17, 16, 17, 13, 17, 16, 17, 17, 16, 17, 14, 17, 16, 17, 16, 17, 16, 17, 9
 	];
 
+	public static function canBlur(image:Image, blurX:Float, blurY:Float):Bool
+	{
+		return MUL_TABLE != null
+			&& image.type == DATA
+			&& image.data != null
+			&& image.buffer.width > 0
+			&& image.buffer.height > 0
+			&& (image.buffer.width : Float) * image.buffer.height * 4 <= image.data.length
+			&& Math.round(blurX) >= 0
+			&& Math.round(blurY) >= 0;
+	}
+
+	public static function blurPixels(image:Image, blurX:Float, blurY:Float, quality:Int):Void
+	{
+		__stackBlurCanvasRGBA(image, image.buffer.width, image.buffer.height, blurX, blurY, quality);
+	}
+
 	public static function blur(dest:Image, source:Image, sourceRect:Rectangle, destPoint:Vector2, blurX:Float, blurY:Float, quality:Int)
 	{
 		dest.copyPixels(source, sourceRect, destPoint);

@@ -56,7 +56,7 @@ class CommandLineTools
 		additionalArguments = new Array<String>();
 		command = "";
 		debug = false;
-		environment = Sys.environment();
+		environment = HXProject.getSystemEnvironment();
 		includePaths = new Array<String>();
 		projectDefines = new Map<String, String>();
 		targetFlags = new Map<String, String>();
@@ -64,7 +64,9 @@ class CommandLineTools
 		userDefines = new Map<String, Dynamic>();
 		words = new Array<String>();
 
+		HXProject._environment = environment;
 		overrides = new HXProject();
+		overrides.defines = new Map();
 
 		// Haxelib.setOverridePath (new Haxelib ("lime-tools"), Path.combine (Haxelib.getPath (new Haxelib ("lime")), "tools"));
 

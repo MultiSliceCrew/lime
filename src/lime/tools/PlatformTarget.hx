@@ -42,13 +42,13 @@ class PlatformTarget
 			{
 				buildType = "final";
 			}
-		}
 
-		for (haxeflag in project.haxeflags)
-		{
-			if (haxeflag == "--no-output")
+			for (haxeflag in project.haxeflags)
 			{
-				noOutput = true;
+				if (haxeflag == "--no-output")
+				{
+					noOutput = true;
+				}
 			}
 		}
 	}
@@ -104,15 +104,17 @@ class PlatformTarget
 		}
 
 		if (command == "update"
-				|| ((command == "build" || command == "test") && !targetFlags.exists("noupdate")))
+				|| ((command == "build" || command == "test") && !project.targetFlags.exists("noupdate")))
 		{
 			logCommand("update");
 
 			_touchedFiles = [];
+			ProjectHelper.copiedTemplates = [];
 			update();
 
 			deleteStaleFiles(_touchedFiles);
 			_touchedFiles = null;
+			ProjectHelper.copiedTemplates = null;
 		}
 
 		if (command == "build" || command == "test")
@@ -273,6 +275,7 @@ class PlatformTarget
 			{
 				System.mkdir(Path.directory(path));
 				AssetHelper.copyAssetIfNewer(asset, path);
+				if (_touchedFiles != null) _touchedFiles.push(path);
 			}
 		}
 	}
@@ -321,9 +324,39 @@ class PlatformTarget
 		var record:String = targetDirectory + "/.files";
 		if (FileSystem.exists(record))
 		{
+			var kept = new Map<String, Bool>();
+			var templates = new Map<String, Bool>();
+			var names:Map<String, String> = null;
+
+			for (file in touchedFiles)
+			{
+				kept.set(file, true);
+			}
+
+			if (ProjectHelper.copiedTemplates != null)
+			{
+				for (template in ProjectHelper.copiedTemplates)
+				{
+					templates.set(Path.normalize(template), true);
+				}
+			}
+
+			if (System.hostPlatform != LINUX)
+			{
+				names = new Map();
+
+				for (file in touchedFiles)
+				{
+					names.set(file.toLowerCase(), file);
+				}
+			}
+
 			for (oldFile in File.getContent(record).split("\n"))
 			{
-				if (oldFile.length > 0 && touchedFiles.indexOf(oldFile) < 0)
+				if (oldFile.length > 0
+					&& !kept.exists(oldFile)
+					&& !templates.exists(Path.normalize(oldFile))
+					&& !(names != null && renameToTouchedFile(oldFile, names.get(oldFile.toLowerCase()))))
 				{
 					System.deleteFile(oldFile);
 				}
@@ -331,6 +364,20 @@ class PlatformTarget
 		}
 
 		File.saveContent(record, touchedFiles.join("\n"));
+	}
+
+	private function renameToTouchedFile(oldFile:String, file:String):Bool
+	{
+		if (file == null || !FileSystem.exists(oldFile)) return false;
+
+		var oldName = Path.withoutDirectory(oldFile);
+		var name = Path.withoutDirectory(file);
+		var names = FileSystem.readDirectory(Path.directory(oldFile));
+
+		if (oldName != name && names.indexOf(oldName) > -1 && names.indexOf(name) > -1) return false;
+
+		if (names.indexOf(name) == -1) FileSystem.rename(oldFile, file);
+		return true;
 	}
 
 	/**

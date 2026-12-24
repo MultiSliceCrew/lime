@@ -150,7 +150,7 @@ class ModuleHelper
 
 			if (FileSystem.isDirectory(filePath))
 			{
-				packageName = StringTools.replace(filePath, source, "");
+				packageName = filePath.substr(source.length);
 				packageName = StringTools.replace(packageName, "\\", "/");
 
 				while (StringTools.startsWith(packageName, "/"))
@@ -168,7 +168,7 @@ class ModuleHelper
 				if (Path.extension(file) != "hx")
 					continue;
 
-				className = StringTools.replace(filePath, source, "");
+				className = filePath.substr(source.length);
 				className = StringTools.replace(className, "\\", "/");
 
 				while (StringTools.startsWith(className, "/"))

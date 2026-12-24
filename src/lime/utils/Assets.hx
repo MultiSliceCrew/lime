@@ -511,7 +511,7 @@ class Assets
 				else
 				{
 					libraries.set(id, library);
-					library.onChange.add(onChange.dispatch);
+					library.onChange.add(library_onChange);
 					promise.completeWith(library.load());
 				}
 			}).onError(function(error)

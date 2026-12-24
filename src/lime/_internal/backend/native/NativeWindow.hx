@@ -53,7 +53,7 @@ class NativeWindow
 		displayMode = new DisplayMode(0, 0, 0, 0);
 
 		var attributes = parent.__attributes;
-		var contextAttributes = Reflect.hasField(attributes, "context") ? attributes.context : {};
+		var contextAttributes = attributes.context != null ? attributes.context : {};
 		var title = Reflect.hasField(attributes, "title") ? attributes.title : "Lime Application";
 		var transparent = Reflect.hasField(attributes, "transparent") && attributes.transparent;
 		var flags = 0;
@@ -662,7 +662,7 @@ class NativeWindow
 		if (handle != null)
 		{
 			#if (!macro && lime_cffi)
-			NativeCFFI.lime_window_set_text_input_rect(handle, value);
+			if (value != null) NativeCFFI.lime_window_set_text_input_rect(handle, value);
 			#end
 		}
 
@@ -705,12 +705,37 @@ class NativeWindow
 		return value;
 	}
 
+	@:noCompletion private static function __getIconBuffer(image:Image):ImageBuffer
+	{
+		if (image == null || image.buffer == null)
+			return null;
+
+		var buffer = image.buffer;
+
+		if (image.format == RGBA32
+			&& !image.premultiplied
+			&& image.offsetX == 0
+			&& image.offsetY == 0
+			&& image.width == buffer.width
+			&& image.height == buffer.height)
+		{
+			return buffer;
+		}
+
+		var copy = new Image(null, 0, 0, image.width, image.height, 0x00000000);
+		copy.copyPixels(image, image.rect, new Vector2(0, 0));
+		copy.format = RGBA32;
+		copy.premultiplied = false;
+		return copy.buffer;
+	}
+
 	public function setIcon(image:Image):Void
 	{
 		if (handle != null)
 		{
 			#if (!macro && lime_cffi)
-			NativeCFFI.lime_window_set_icon(handle, image.buffer);
+			var buffer = __getIconBuffer(image);
+			if (buffer != null) NativeCFFI.lime_window_set_icon(handle, buffer);
 			#end
 		}
 	}
@@ -768,6 +793,8 @@ class NativeWindow
 
 	public function setTitle(value:String):String
 	{
+		if (value == null) value = "";
+
 		if (handle != null)
 		{
 			#if (!macro && lime_cffi)

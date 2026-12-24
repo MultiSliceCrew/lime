@@ -289,6 +289,7 @@ class Font
 	public function getGlyph(character:String):Glyph
 	{
 		#if (lime_cffi && !macro)
+		if (src == null || character == null) return 0;
 		return NativeCFFI.lime_font_get_glyph_index(src, character);
 		#else
 		return -1;
@@ -304,7 +305,7 @@ class Font
 	public function getGlyphs(characters:String = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^`'\"/\\&*()[]{}<>|:;_-+=?,. "):Array<Glyph>
 	{
 		#if (lime_cffi && !macro)
-		return NativeCFFI.lime_font_get_glyph_indices(src, characters);
+		return src != null && characters != null ? NativeCFFI.lime_font_get_glyph_indices(src, characters) : [];
 		#else
 		return null;
 		#end
@@ -319,7 +320,10 @@ class Font
 	public function getGlyphMetrics(glyph:Glyph):GlyphMetrics
 	{
 		#if (lime_cffi && !macro)
-		var value:Dynamic = NativeCFFI.lime_font_get_glyph_metrics(src, glyph);
+		var value:Dynamic = src != null ? NativeCFFI.lime_font_get_glyph_metrics(src, glyph) : null;
+
+		if (value == null)
+			return null;
 
 		var metrics = new GlyphMetrics();
 		metrics.advance = new Vector2(value.horizontalAdvance, value.verticalAdvance);
@@ -375,6 +379,9 @@ class Font
 	public function renderGlyph(glyph:Glyph, ?flags:Int = 0):Image
 	{
 		#if (lime_cffi && !macro)
+		if (src == null)
+			return null;
+
 		var bytes:Bytes = Bytes.alloc(0);
 
 		if (NativeCFFI.lime_font_render_glyph(src, glyph, bytes, flags) > 0)
@@ -438,6 +445,7 @@ class Font
 	public function renderGlyphs(glyphs:Array<Glyph>, ?flags:Int = 0):Map<Glyph, Image>
 	{
 		#if (lime_cffi && !macro)
+		if (src == null || glyphs == null) return null;
 		var uniqueGlyphs = new Map<Int, Bool>();
 
 		for (glyph in glyphs)
@@ -610,6 +618,8 @@ class Font
 			src = other.src;
 			underlinePosition = other.underlinePosition;
 			underlineThickness = other.underlineThickness;
+			strikethroughPosition = other.strikethroughPosition;
+			strikethroughThickness = other.strikethroughThickness;
 			unitsPerEM = other.unitsPerEM;
 
 			__fontID = other.__fontID;
