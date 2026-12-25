@@ -1,6 +1,7 @@
 #pragma once
 
 #include <app/Application.h>
+#include <deque>
 #include <graphics/ImageBuffer.h>
 #include <math/Rectangle.h>
 #include <SDL3/SDL.h>
@@ -54,6 +55,8 @@ namespace lime
 		bool SetVSyncMode(int mode);
 		void Close();
 		void ContextFlip();
+		bool SetFrameQueueLimit(int frames);
+		double GetFrameQueueWait();
 		void ContextMakeCurrent();
 		void Focus();
 		void *GetHandle();
@@ -108,7 +111,13 @@ namespace lime
 		SDL_Window *sdlWindow;
 
 	  private:
+		void LimitFrameQueue();
+
 		SDL_GLContext context;
+		std::deque<void *> frameFences;
+		int frameQueueLimit = 0;
+		int frameQueueFailures = 0;
+		double frameQueueWait = 0;
 		bool hasTextInputOptions = false;
 		int textInputType = 0;
 		int textInputCapitalization = 0;

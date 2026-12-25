@@ -180,6 +180,10 @@ class NativeCFFI
 	private static final lime_touch_event_manager_register = Prime.load("lime", "lime_touch_event_manager_register", "oov");
 	private static final lime_gesture_event_manager_register = Prime.load("lime", "lime_gesture_event_manager_register", "oov");
 	private static final lime_window_alert = Prime.load("lime", "lime_window_alert", "oioooi");
+	private static final lime_window_set_frame_queue_limit = Prime.load("lime", "lime_window_set_frame_queue_limit", "oib");
+
+	private static final lime_window_get_frame_queue_wait = Prime.load("lime", "lime_window_get_frame_queue_wait", "od");
+
 	private static final lime_window_set_vsync_mode = Prime.load("lime", "lime_window_set_vsync_mode", "oib");
 	private static final lime_window_close = Prime.load("lime", "lime_window_close", "ov");
 	private static final lime_window_context_flip = Prime.load("lime", "lime_window_context_flip", "ov");
@@ -403,6 +407,10 @@ class NativeCFFI
 	private static final lime_touch_event_manager_register = CFFI.load("lime", "lime_touch_event_manager_register", 2);
 	private static final lime_gesture_event_manager_register = CFFI.load("lime", "lime_gesture_event_manager_register", 2);
 	private static final lime_window_alert = CFFI.load("lime", "lime_window_alert", 5);
+	private static final lime_window_set_frame_queue_limit = CFFI.load("lime", "lime_window_set_frame_queue_limit", 2);
+
+	private static final lime_window_get_frame_queue_wait = CFFI.load("lime", "lime_window_get_frame_queue_wait", 1);
+
 	private static final lime_window_set_vsync_mode = CFFI.load("lime", "lime_window_set_vsync_mode", 2);
 	private static final lime_window_close = CFFI.load("lime", "lime_window_close", 1);
 	private static final lime_window_context_flip = CFFI.load("lime", "lime_window_context_flip", 1);

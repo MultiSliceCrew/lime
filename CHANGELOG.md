@@ -4,6 +4,7 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Added `Window.setFrameQueueLimit(frames)` and `getFrameQueueWait()`: limits how many finished frames wait for the GPU, on OpenGL 3.2, OpenGL ES 3 and newer. When the GPU is busy the driver keeps two or three frames in line, and each one delays what the player sees after pressing a button by a whole frame.
 - Merged the latest FunkinCrew/lime changes: the new `Sensor` class, gamepad rumble on HTML5, safer strings between Haxe and C++ in `System`, `Font`, `JNI` and `Clipboard`, and macOS 12 as the lowest version. Two mistakes of that version were fixed on the way: `getUniformLocation` and the functions of `JNI` that open a Java field had the wrong argument types, which broke every shader and every Java field.
 - Sensors have to be opened now: `Sensor.getDefault(type)` finds one, `open()` starts it and `close()` stops it, so they no longer use battery when nobody listens. Added `opened`, `x`, `y`, `z`, `Sensor.openSensors`, `Sensor.closeAll()` and sensors on HTML5.
 - Added `lime.system.ExitInfo`: on Android 11 and newer it tells why the application closed the last time (`last`, `history()`), such as a native crash, the system running out of memory or not answering, with the memory it used. The report of a crash is saved in `crashes/android-<date>.log` before the native libraries load, so it is there even when the game closes before the first frame. `<config:android exit-report="false" />` turns it off.

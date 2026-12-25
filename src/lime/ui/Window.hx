@@ -264,6 +264,33 @@ class Window
 		return __backend.setVSyncMode(mode);
 	}
 
+	/**
+	 * Limits how many finished frames may wait for the GPU. Drivers keep two or three frames in line when the GPU is
+	 * busy, and each one delays what the player sees after pressing a button. `1` gives the lowest delay while the
+	 * processor and the GPU still work at the same time, and `0` leaves it to the driver.
+	 * @return `false` if this device or renderer does not support it
+	**/
+	public function setFrameQueueLimit(frames:Int):Bool
+	{
+		#if js
+		return false;
+		#else
+		return __backend.setFrameQueueLimit(frames);
+		#end
+	}
+
+	/**
+	 * How long the last frame waited for the GPU because of `setFrameQueueLimit`, in milliseconds.
+	**/
+	public function getFrameQueueWait():Float
+	{
+		#if js
+		return 0;
+		#else
+		return __backend.getFrameQueueWait();
+		#end
+	}
+
 	public function move(x:Int, y:Int):Void
 	{
 		__backend.move(x, y);

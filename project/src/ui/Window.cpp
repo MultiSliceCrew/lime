@@ -332,7 +332,79 @@ namespace lime
 		if (context)
 		{
 			SDL_GL_SwapWindow(sdlWindow);
+
+			if (frameQueueLimit > 0)
+			{
+				LimitFrameQueue();
+			}
 		}
+	}
+
+	bool Window::SetFrameQueueLimit(int frames)
+	{
+		frameQueueWait = 0;
+		frameQueueFailures = 0;
+		frameQueueLimit = 0;
+
+#ifdef LIME_OPENGL
+		if (!context || !SDL_GL_GetCurrentContext())
+			return false;
+
+		while (!frameFences.empty())
+		{
+			glDeleteSync((GLsync)frameFences.front());
+			frameFences.pop_front();
+		}
+
+		if (frames <= 0)
+			return true;
+
+#if defined(LIME_GLAD) && defined(LIME_OPENGL_GL)
+		if (!GLAD_GL_VERSION_3_2)
+			return false;
+#elif defined(LIME_GLAD)
+		if (!GLAD_GL_ES_VERSION_3_0)
+			return false;
+#endif
+
+		frameQueueLimit = frames;
+		return true;
+#else
+		return false;
+#endif
+	}
+
+	double Window::GetFrameQueueWait()
+	{
+		return frameQueueWait;
+	}
+
+	void Window::LimitFrameQueue()
+	{
+#ifdef LIME_OPENGL
+		frameQueueWait = 0;
+
+		GLsync fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+
+		if (fence)
+			frameFences.push_back((void *)fence);
+
+		while ((int)frameFences.size() > frameQueueLimit)
+		{
+			GLsync oldest = (GLsync)frameFences.front();
+			frameFences.pop_front();
+
+			Uint64 start = SDL_GetTicksNS();
+			GLenum result = glClientWaitSync(oldest, GL_SYNC_FLUSH_COMMANDS_BIT, 100000000);
+			frameQueueWait += (double)(SDL_GetTicksNS() - start) / 1e6;
+			glDeleteSync(oldest);
+
+			frameQueueFailures = result == GL_WAIT_FAILED ? frameQueueFailures + 1 : 0;
+		}
+
+		if (frameQueueFailures > 30)
+			frameQueueLimit = 0;
+#endif
 	}
 
 	void Window::ContextMakeCurrent()

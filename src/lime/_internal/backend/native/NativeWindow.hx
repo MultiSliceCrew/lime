@@ -262,6 +262,24 @@ class NativeWindow
 		return false;
 	}
 
+	public function setFrameQueueLimit(frames:Int):Bool
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_set_frame_queue_limit(handle, frames);
+		#end
+
+		return false;
+	}
+
+	public function getFrameQueueWait():Float
+	{
+		#if (!macro && lime_cffi)
+		if (handle != null) return NativeCFFI.lime_window_get_frame_queue_wait(handle);
+		#end
+
+		return 0;
+	}
+
 	public function getCursor():MouseCursor
 	{
 		return cursor;
