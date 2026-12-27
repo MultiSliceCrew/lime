@@ -43,6 +43,32 @@ namespace lime
 
 	static const Uint64 BACKGROUND_FRAME_TIME = 50000000;
 
+#if defined(HX_WINDOWS) || defined(HX_MACOS) || defined(HX_LINUX)
+	static const Uint64 GAMEPAD_POLL_TIME = 1000000;
+#endif
+
+	static void WaitForFrame(Uint64 deadline, bool pollGamepads)
+	{
+		Uint64 now = SDL_GetTicksNS();
+
+#if defined(HX_WINDOWS) || defined(HX_MACOS) || defined(HX_LINUX)
+		if (pollGamepads && now + GAMEPAD_POLL_TIME * 2 < deadline && SDL_HasGamepad())
+		{
+			while (now + GAMEPAD_POLL_TIME * 2 < deadline)
+			{
+				SDL_DelayNS(GAMEPAD_POLL_TIME);
+				SDL_UpdateGamepads();
+				now = SDL_GetTicksNS();
+			}
+		}
+#endif
+
+		if (now < deadline)
+		{
+			SDL_DelayPrecise(deadline - now);
+		}
+	}
+
 	Application *Application::currentApplication = 0;
 
 #ifdef IPHONE
@@ -915,7 +941,7 @@ namespace lime
 
 			if (now < frameTime.deadline)
 			{
-				SDL_DelayPrecise(frameTime.deadline - now);
+				WaitForFrame(frameTime.deadline, !background);
 				now = SDL_GetTicksNS();
 			}
 
