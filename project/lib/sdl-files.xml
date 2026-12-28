@@ -9,6 +9,7 @@
             <compilerflag value="-I/usr/include/dbus-1.0" />
             <compilerflag value="-DLIME_NO_DBUS" if="LIME_NO_DBUS" />
             <compilerflag value="-DLIME_NO_UDEV" if="LIME_NO_UDEV" />
+            <compilerflag value="-I/usr/include/libdecor-0" />
 
             <section>
 
@@ -39,7 +40,6 @@
         <compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl/src" />
 
         <compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl/wayland-generated-protocols" if="linux" />
-        <compilerflag value="-I${NATIVE_TOOLKIT_PATH}/custom/libdecor/include" if="linux" />
 
         <section>
 
