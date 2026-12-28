@@ -4,6 +4,8 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Added `ThreadPool.workerSetup`: a function that every worker thread runs before its first job, and again after it changes, to choose its priority or its name. `Future` and everything that loads in the background use it too.
+- Merged the latest FunkinCrew/lime changes: exact signatures for the Java fields that `JNI` opens and system headers of libdecor on Linux.
 - Gamepads are read every millisecond while the application waits for the next frame on Windows, macOS and Linux, instead of once per frame. Buttons are given the time they were read at, so at 60 frames per second a press looked up to 16 ms late, and one shorter than a frame could be lost. This only runs while a gamepad is connected.
 - Added `Window.setFrameQueueLimit(frames)` and `getFrameQueueWait()`: limits how many finished frames wait for the GPU, on OpenGL 3.2, OpenGL ES 3 and newer. When the GPU is busy the driver keeps two or three frames in line, and each one delays what the player sees after pressing a button by a whole frame.
 - Merged the latest FunkinCrew/lime changes: the new `Sensor` class, gamepad rumble on HTML5, safer strings between Haxe and C++ in `System`, `Font`, `JNI` and `Clipboard`, and macOS 12 as the lowest version. Two mistakes of that version were fixed on the way: `getUniformLocation` and the functions of `JNI` that open a Java field had the wrong argument types, which broke every shader and every Java field.

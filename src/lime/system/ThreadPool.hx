@@ -223,6 +223,14 @@ class ThreadPool extends WorkOutput
 	#end
 
 	/**
+		Runs inside every worker thread before its first job, to choose its priority or its name.
+		After this is set again, each thread runs it once more before its next job.
+	**/
+	public static var workerSetup(default, set):Null<Void->Void> = null;
+
+	private static var __workerSetupVersion:Int = 0;
+
+	/**
 		Whether a job is running on the main thread, or will run during the next
 		update. As long as this is true, this pool's `workPriority` will be
 		included in `__totalWorkPriority`.
@@ -233,6 +241,13 @@ class ThreadPool extends WorkOutput
 		Jobs running or queued to run on the main thread.
 	**/
 	private var __singleThreadedJobs:JobArray = new JobArray();
+
+	private static function set_workerSetup(value:Null<Void->Void>):Null<Void->Void>
+	{
+		workerSetup = value;
+		__workerSetupVersion++;
+		return value;
+	}
 
 	/**
 		__Call this only from the main thread.__
@@ -656,6 +671,7 @@ class ThreadPool extends WorkOutput
 			#end
 			var event:ThreadEvent = null;
 			var firstLoop:Bool = true;
+			var setupVersion:Int = 0;
 
 			while (true)
 			{
@@ -722,6 +738,15 @@ class ThreadPool extends WorkOutput
 					output.sendThreadEvent({event: WORK, jobID: event.jobID, threadID: args.threadID});
 					event = null;
 					continue;
+				}
+				#end
+
+				#if !html5
+				if (setupVersion != __workerSetupVersion)
+				{
+					setupVersion = __workerSetupVersion;
+					var setup = workerSetup;
+					if (setup != null) setup();
 				}
 				#end
 
