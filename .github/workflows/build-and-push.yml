@@ -29,6 +29,7 @@ jobs:
 
   publisher:
     needs: [android, ios, linux, mac, windows, miscellaneous]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -38,113 +39,39 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
 
-      - name: Delete old NDLL's and Alias Templates
-        run: |
-          rm -rf ndll
-          mkdir ndll
-          rm -rf templates/bin/alias
-
-      - name: Download Android-NDLL artifact
+      - name: Download the binaries of the platforms that finished
         uses: actions/download-artifact@v8
         with:
-          name: Android-NDLL
-          path: ndll/Android
+          path: built
 
-      - name: Download iPhone-NDLL artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: iPhone-NDLL
-          path: ndll/iPhone
-
-      - name: Download Linux64-NDLL artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: Linux64-NDLL
-          path: ndll/Linux64
-
-      - name: Download LinuxArm64-NDLL artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: LinuxArm64-NDLL
-          path: ndll/LinuxArm64
-
-      - name: Download Linux64-Alias artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: Linux64-Alias
-          path: templates/bin/alias/Linux64
-
-      - name: Download LinuxArm64-Alias artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: LinuxArm64-Alias
-          path: templates/bin/alias/LinuxArm64
-
-      - name: Download Mac64-NDLL artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: Mac64-NDLL
-          path: ndll/Mac64
-
-      - name: Download MacArm64-NDLL artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: MacArm64-NDLL
-          path: ndll/MacArm64
-
-      - name: Download Mac64-Alias artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: Mac64-Alias
-          path: templates/bin/alias/Mac64
-
-      - name: Download MacArm64-Alias artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: MacArm64-Alias
-          path: templates/bin/alias/MacArm64
-
-      - name: Download Windows64-NDLL artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: Windows64-NDLL
-          path: ndll/Windows64
-            
-      - name: Download Windows-NDLL artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: Windows-NDLL
-          path: ndll/Windows
-
-      - name: Download Windows64-Alias artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: Windows64-Alias
-          path: templates/bin/alias/Windows64
-
-      - name: Download Windows-Alias artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: Windows-Alias
-          path: templates/bin/alias/Windows
-
-      - name: Download Miscellaneous artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: Miscellaneous
-          path: ./
-
-      - name: Stamp the source of the binaries
+      - name: Replace the binaries of those platforms
         run: |
           git fetch --depth 1 origin ${{ github.sha }}
-          built=$(git rev-parse ${{ github.sha }}:project)
-          current=$(git rev-parse HEAD:project)
-          if [ "$built" != "$current" ]; then
+          tree=$(git rev-parse ${{ github.sha }}:project)
+          if [ "$tree" != "$(git rev-parse HEAD:project)" ]; then
             echo "The native code changed again since this build, leaving the binaries to the next run."
-            git checkout -- . && git clean -fdq ndll templates/bin/alias
             echo "SKIP_PUSH=1" >> "$GITHUB_ENV"
+            exit 0
           fi
-          echo "$built" > ndll/.project-tree
+          for folder in built/*-NDLL; do
+            [ -d "$folder" ] || continue
+            name=$(basename "$folder" -NDLL)
+            rm -rf "ndll/${name:?}"
+            mkdir -p ndll
+            mv "$folder" "ndll/$name"
+            echo "$tree" > "ndll/$name/.project-tree"
+            echo "Updated ndll/$name"
+          done
+          for folder in built/*-Alias; do
+            [ -d "$folder" ] || continue
+            name=$(basename "$folder" -Alias)
+            rm -rf "templates/bin/alias/${name:?}"
+            mkdir -p templates/bin/alias
+            mv "$folder" "templates/bin/alias/$name"
+          done
+          if [ -d built/Miscellaneous ]; then cp -r built/Miscellaneous/. .; fi
+          rm -rf built
+          rm -f ndll/.project-tree
 
       - name: Push to GitHub
         if: env.SKIP_PUSH != '1'
@@ -157,7 +84,6 @@ jobs:
           git config --local user.email "actions@github.com"
           git config --local user.name "GitHub Actions"
           git add -f ndll
-          git add -f ndll/.project-tree
           git add -f tools/tools.n
           git add -f run.n
           git add -f templates/bin/alias

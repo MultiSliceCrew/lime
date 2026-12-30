@@ -28,6 +28,11 @@ jobs:
           haxelib dev lime ${{ github.workspace }}
           haxelib run lime rebuild hxcpp
 
+      - name: Restore compile cache
+        uses: MultiSliceCrew/lime-addons/actions/restore@main
+        with:
+          key: lime-windows
+
       - name: Remove Previous NDLLs
         shell: bash
         run: |
@@ -45,6 +50,13 @@ jobs:
 
       - name: Rebuild Lime (Alias x86)
         run: haxelib run lime rebuild alias -32
+
+      - name: Save compile cache
+        if: always()
+        uses: MultiSliceCrew/lime-addons/actions/save@main
+        with:
+          key: lime-windows
+          prune: 'false'
 
       - name: Upload Artifact (ndll/Windows64)
         uses: actions/upload-artifact@v7

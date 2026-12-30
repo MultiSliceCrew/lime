@@ -5,7 +5,7 @@ on:
 
 jobs:
   android:
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -38,6 +38,11 @@ jobs:
           haxelib run lime config ANDROID_NDK_ROOT ${{ steps.setup-ndk.outputs.ndk-path }} -nocffi
           haxelib run lime config ANDROID_SETUP true -nocffi
 
+      - name: Restore compile cache
+        uses: MultiSliceCrew/lime-addons/actions/restore@main
+        with:
+          key: lime-android
+
       - name: Remove Previous NDLLs
         run: |
           rm -rf ./ndll
@@ -46,7 +51,14 @@ jobs:
       - name: Rebuild Lime
         run: |
           haxelib run lime rebuild hxcpp
-          haxelib run lime rebuild android -release
+          haxelib run lime rebuild android -release -nocffi
+
+      - name: Save compile cache
+        if: always()
+        uses: MultiSliceCrew/lime-addons/actions/save@main
+        with:
+          key: lime-android
+          prune: 'false'
 
       - name: Upload Artifact (ndll/Android)
         uses: actions/upload-artifact@v7
