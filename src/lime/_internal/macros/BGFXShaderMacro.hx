@@ -17,7 +17,30 @@ class BGFXShaderMacro
 			if (Context.getResources().exists(name))
 				return;
 
-			Context.addResource(name, File.getBytes(Context.resolvePath('../project/lib/bgfx/src/bgfx_shader.sh')));
+			for (folder in ['../project/lib/bgfx/src', 'lime/_internal/macros'])
+			{
+				final path:Null<String> = find('$folder/$name');
+
+				if (path != null)
+				{
+					Context.addResource(name, File.getBytes(path));
+					return;
+				}
+			}
+
+			Context.warning('$name was not found, so BGFX shaders that include it will not compile', Context.currentPos());
+		}
+	}
+
+	static function find(path:String):Null<String>
+	{
+		try
+		{
+			return Context.resolvePath(path);
+		}
+		catch (e:Dynamic)
+		{
+			return null;
 		}
 	}
 }

@@ -12,6 +12,9 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Check the copy of the BGFX shader header
+        run: cmp project/lib/bgfx/src/bgfx_shader.sh src/lime/_internal/macros/bgfx_shader.sh
+
       - name: Setup Haxe
         uses: krdlab/setup-haxe@v2
         with:
