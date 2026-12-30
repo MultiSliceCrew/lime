@@ -111,6 +111,7 @@ class PlatformTarget
 			_touchedFiles = [];
 			ProjectHelper.copiedTemplates = [];
 			update();
+			recordOptions();
 
 			deleteStaleFiles(_touchedFiles);
 			_touchedFiles = null;
@@ -283,6 +284,46 @@ class PlatformTarget
 	private function getDisplayHXML():HXML
 	{
 		return null;
+	}
+
+	private function getCurrentHXML(path:String):Null<HXML>
+	{
+		var record = getOptionsRecord();
+		if (!FileSystem.exists(path) || !FileSystem.exists(record) || File.getContent(record) != getOptions()) return null;
+
+		var projectFile = project.projectFilePath;
+		if (projectFile != null
+			&& FileSystem.exists(projectFile)
+			&& FileSystem.stat(path).mtime.getTime() < FileSystem.stat(projectFile).mtime.getTime()) return null;
+
+		return File.getContent(path);
+	}
+
+	private function recordOptions():Void
+	{
+		if (targetDirectory != null && FileSystem.exists(targetDirectory)) File.saveContent(getOptionsRecord(), getOptions());
+	}
+
+	private function getOptionsRecord():String
+	{
+		return Path.combine(targetDirectory, "." + buildType + ".options");
+	}
+
+	private function getOptions():String
+	{
+		var ignored = ~/^(build|test|run|rerun|update|display|clean|rebuild|deploy|trace|install|uninstall|-+(v|verbose|force-verbose|nocolor|y|clean|rebuild|noupdate|watch|nocffi|no-output|haxelib-lime=.*))$/;
+		var options = [];
+
+		for (argument in Sys.args())
+		{
+			if (argument == "-args" || argument == "--args" || argument == "--") break;
+			if (argument.length == 0 || ignored.match(argument)) continue;
+			if (FileSystem.exists(argument) && FileSystem.isDirectory(argument)) continue;
+			options.push(argument);
+		}
+
+		options.sort(Reflect.compare);
+		return options.join("\n");
 	}
 
 	// Functions to track and delete stale files

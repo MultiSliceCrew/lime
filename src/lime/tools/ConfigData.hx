@@ -21,7 +21,7 @@ abstract ConfigData(Dynamic) to Dynamic from Dynamic
 
 	private function addBucket(bucket:String, parent:Dynamic):Dynamic
 	{
-		if (!Reflect.hasField(parent, bucket))
+		if (Type.typeof(Reflect.field(parent, bucket)).getName() != "TObject")
 		{
 			log("config data > adding a bucketType " + bucket);
 			Reflect.setField(parent, bucket, {});
@@ -354,6 +354,12 @@ abstract ConfigData(Dynamic) to Dynamic from Dynamic
 			var hasChildren = child.x.elements().hasNext();
 			var hasAttributes = child.x.attributes().hasNext();
 
+			if (!hasChildren && !hasAttributes)
+			{
+				parseValue(child, bucket, substitute);
+				continue;
+			}
+
 			if (Reflect.hasField(bucket, child.name))
 			{
 				var array:Array<Dynamic> = Reflect.field(bucket, ARRAY + child.name);
@@ -375,30 +381,18 @@ abstract ConfigData(Dynamic) to Dynamic from Dynamic
 				{
 					parseChildren(child, arrayBucket, d, substitute);
 				}
-
-				if (!hasChildren && !hasAttributes)
-				{
-					parseValue(child, arrayBucket, substitute);
-				}
 			}
 
-			if (!hasChildren && !hasAttributes)
+			var childBucket = addBucket(child.name, bucket);
+
+			if (hasAttributes)
 			{
-				parseValue(child, bucket, substitute);
+				parseAttributes(child, childBucket, substitute);
 			}
-			else
+
+			if (hasChildren)
 			{
-				var childBucket = addBucket(child.name, bucket);
-
-				if (hasAttributes)
-				{
-					parseAttributes(child, childBucket, substitute);
-				}
-
-				if (hasChildren)
-				{
-					parseChildren(child, childBucket, d, substitute);
-				}
+				parseChildren(child, childBucket, d, substitute);
 			}
 		}
 	}

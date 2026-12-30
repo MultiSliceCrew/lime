@@ -3,7 +3,7 @@ package lime.net;
 #if sys
 import haxe.crypto.Sha256;
 import haxe.io.Bytes;
-import haxe.io.Output;
+import lime._internal.net.HTTPTransfer;
 import lime.app.Event;
 import lime.app.Future;
 import lime.app.Promise;
@@ -25,6 +25,7 @@ class Downloader
 	public var retries:Int = 4;
 	public var retryDelay:Float = 1;
 	public var maxRedirects:Int = 8;
+	public var timeout:Int = 30000;
 	public var expectedSha256:Null<String> = null;
 	public var expectedSize:Int = -1;
 	public var progressInterval:Float = 0.1;
@@ -75,7 +76,12 @@ class Downloader
 		if (!running) return;
 		cancelled = true;
 		running = false;
-		if (state != null) state.cancelled = true;
+		if (state != null)
+		{
+			state.cancelled = true;
+			final transfer:Null<HTTPTransfer> = state.transfer;
+			if (transfer != null) transfer.cancel();
+		}
 		if (!keepPartial) deletePartial();
 		if (promise != null && !promise.isComplete && !promise.isError) promise.error("Cancelled");
 	}
@@ -112,7 +118,8 @@ class Downloader
 			userAgent: userAgent,
 			maxRedirects: maxRedirects,
 			progressInterval: progressInterval,
-			cancelled: false
+			cancelled: false,
+			timeout: timeout
 		};
 		getPool().run(work, state);
 	}
@@ -192,7 +199,7 @@ class Downloader
 	{
 		if (pool == null)
 		{
-			pool = new ThreadPool(0, 2, MULTI_THREADED);
+			pool = new ThreadPool(0, 6, MULTI_THREADED);
 			pool.onProgress.add(message -> message.owner.handleProgress(message.loaded, message.total));
 			pool.onComplete.add(message -> message.owner.handleComplete(message.loaded));
 			pool.onError.add(message ->
@@ -205,105 +212,72 @@ class Downloader
 
 	static function work(state:DownloadState, output:WorkOutput):Void
 	{
-		var url:String = state.url;
-		var offset:Float = state.offset;
-		var redirects:Int = 0;
-		while (true)
-		{
-			if (state.cancelled) return;
-			final http = new sys.Http(url);
-			http.setHeader("User-Agent", state.userAgent);
-			http.setHeader("Accept-Encoding", "identity");
-			for (header in state.headers) http.setHeader(header.name, header.value);
-			if (offset > 0) http.setHeader("Range", 'bytes=${Std.int(offset)}-');
+		if (state.cancelled) return;
+		final offset:Float = state.offset;
+		final transfer = new HTTPTransfer(state.url);
+		state.transfer = transfer;
+		transfer.maxRedirects = state.maxRedirects;
+		transfer.timeout = state.timeout;
+		transfer.headers.push(new HTTPRequestHeader("User-Agent", state.userAgent));
+		transfer.headers.push(new HTTPRequestHeader("Accept-Encoding", "identity"));
+		for (header in state.headers) transfer.headers.push(new HTTPRequestHeader(header.name, header.value));
+		if (offset > 0) transfer.headers.push(new HTTPRequestHeader("Range", "bytes=" + Std.string(Math.ffloor(offset)) + "-"));
 
-			var status:Int = 0;
-			final sink = new DownloadSink(state, output, offset);
-			http.onStatus = code ->
-			{
-				status = code;
-				sink.status = code;
-				sink.expected = readTotal(http.responseHeaders, code, offset);
-			};
-			try
-			{
-				http.customRequest(false, sink);
-				sink.close();
-			}
-			catch (e:Dynamic)
-			{
-				sink.close();
-				if (state.cancelled) return;
-				if (status == 416 && offset > 0)
-				{
-					output.sendComplete({owner: state.owner, loaded: offset});
-					return;
-				}
-				final location:Null<String> = header(http.responseHeaders, "Location");
-				if (status >= 300 && status < 400 && location != null && redirects < state.maxRedirects)
-				{
-					redirects++;
-					url = resolve(url, location);
-					continue;
-				}
-				final retryable:Bool = status == 0 || status == 408 || status == 429 || status >= 500;
-				output.sendError({owner: state.owner, error: Std.string(e), retryable: retryable});
-				return;
-			}
-			if (state.cancelled) return;
-			final location:Null<String> = header(http.responseHeaders, "Location");
-			if (status >= 300 && status < 400 && location != null && redirects < state.maxRedirects)
-			{
-				redirects++;
-				url = resolve(url, location);
-				continue;
-			}
-			output.sendComplete({owner: state.owner, loaded: sink.written});
+		final sink = new DownloadSink(state, output, offset);
+		transfer.onHeaders = () ->
+		{
+			sink.status = transfer.status;
+			sink.expected = readTotal(transfer, offset);
+		};
+		transfer.onData = sink.write;
+
+		var error:Null<String> = null;
+		try
+		{
+			transfer.run();
+			sink.close();
+		}
+		catch (e:Dynamic)
+		{
+			error = Std.string(e);
+			try sink.close() catch (_:Dynamic) {}
+		}
+		if (state.cancelled) return;
+
+		final status:Int = transfer.status;
+		if (status == 416 && offset > 0 && (sink.expected < 0 || sink.expected == offset))
+		{
+			output.sendComplete({owner: state.owner, loaded: offset});
 			return;
 		}
+		if (error == null && (status < 200 || status >= 300)) error = "Http Error #" + status;
+		if (error != null)
+		{
+			output.sendError({
+				owner: state.owner,
+				error: error,
+				retryable: sink.failure == null && (status < 300 || status == 408 || status == 429 || status >= 500)
+			});
+			return;
+		}
+		output.sendComplete({owner: state.owner, loaded: sink.written});
 	}
 
-	static function readTotal(headers:Map<String, String>, status:Int, offset:Float):Float
+	static function readTotal(transfer:HTTPTransfer, offset:Float):Float
 	{
-		final range:Null<String> = header(headers, "Content-Range");
+		final range:Null<String> = transfer.header("Content-Range");
 		if (range != null)
 		{
-			final slash:Int = range.lastIndexOf("/");
-			if (slash >= 0)
-			{
-				final value:Null<Float> = Std.parseFloat(range.substr(slash + 1));
-				if (value != null && !Math.isNaN(value)) return value;
-			}
+			final value:Float = Std.parseFloat(range.substr(range.lastIndexOf("/") + 1));
+			if (!Math.isNaN(value)) return value;
 		}
-		final length:Null<String> = header(headers, "Content-Length");
-		if (length != null)
+		final length:Null<String> = transfer.header("Content-Length");
+		if (length != null && transfer.status < 300)
 		{
 			final value:Float = Std.parseFloat(length);
-			if (!Math.isNaN(value)) return status == 206 ? value + offset : value;
+			if (!Math.isNaN(value)) return transfer.status == 206 ? value + offset : value;
 		}
 		return -1;
-	}
-
-	static function header(headers:Map<String, String>, name:String):Null<String>
-	{
-		if (headers == null) return null;
-		final lower:String = name.toLowerCase();
-		for (key in headers.keys())
-		{
-			if (key.toLowerCase() == lower) return headers.get(key);
-		}
-		return null;
-	}
-
-	static function resolve(base:String, location:String):String
-	{
-		if (location.indexOf("://") > 0) return location;
-		final schemeEnd:Int = base.indexOf("://");
-		final hostEnd:Int = base.indexOf("/", schemeEnd + 3);
-		final root:String = hostEnd < 0 ? base : base.substr(0, hostEnd);
-		if (StringTools.startsWith(location, "/")) return root + location;
-		final lastSlash:Int = base.lastIndexOf("/");
-		return (lastSlash > schemeEnd + 2 ? base.substr(0, lastSlash + 1) : root + "/") + location;
 	}
 }
 
@@ -318,13 +292,16 @@ private typedef DownloadState =
 	var maxRedirects:Int;
 	var progressInterval:Float;
 	var cancelled:Bool;
+	var timeout:Int;
+	@:optional var transfer:HTTPTransfer;
 }
 
-private class DownloadSink extends Output
+private class DownloadSink
 {
 	public var status:Int = 0;
 	public var expected:Float = -1;
 	public var written(default, null):Float;
+	public var failure(default, null):Null<String> = null;
 
 	var state:DownloadState;
 	var work:WorkOutput;
@@ -338,38 +315,36 @@ private class DownloadSink extends Output
 		this.written = offset;
 	}
 
-	override public function writeByte(c:Int):Void
-	{
-		final single = Bytes.alloc(1);
-		single.set(0, c);
-		writeBytes(single, 0, 1);
-	}
-
-	override public function writeBytes(buffer:Bytes, position:Int, length:Int):Int
+	public function write(buffer:Bytes, position:Int, length:Int):Void
 	{
 		if (state.cancelled) throw "Cancelled";
-		if (status >= 300) return length;
-		if (file == null) open();
-		final target:FileOutput = cast file;
-		target.writeBytes(buffer, position, length);
+		if (status >= 300) return;
+		try
+		{
+			if (file == null) open();
+			final target:FileOutput = cast file;
+			target.writeFullBytes(buffer, position, length);
+		}
+		catch (e:Dynamic)
+		{
+			failure = "Could not write " + state.partPath + ": " + Std.string(e);
+			throw failure;
+		}
 		written += length;
 		final now:Float = haxe.Timer.stamp();
-		if (now - lastReport >= state.progressInterval)
-		{
-			lastReport = now;
-			work.sendProgress({owner: state.owner, loaded: written, total: expected});
-		}
-		return length;
+		if (now - lastReport < state.progressInterval) return;
+		lastReport = now;
+		work.sendProgress({owner: state.owner, loaded: written, total: expected});
 	}
 
-	override public function close():Void
+	public function close():Void
 	{
-		if (file != null)
-		{
-			file.flush();
-			file.close();
-			file = null;
-		}
+		if (file == null && status == 200) open();
+		if (file == null) return;
+		final target:FileOutput = cast file;
+		file = null;
+		target.flush();
+		target.close();
 	}
 
 	function open():Void
@@ -377,12 +352,10 @@ private class DownloadSink extends Output
 		if (status == 206 && state.offset > 0)
 		{
 			file = File.append(state.partPath, true);
+			return;
 		}
-		else
-		{
-			written = 0;
-			file = File.write(state.partPath, true);
-		}
+		written = 0;
+		file = File.write(state.partPath, true);
 	}
 }
 #end

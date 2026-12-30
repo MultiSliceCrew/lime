@@ -1,44 +1,40 @@
 package lime._internal.backend.native;
 
-import haxe.Http;
-import haxe.Timer;
 import haxe.io.Bytes;
 import haxe.io.BytesOutput;
 
+import lime._internal.format.GZip;
+import lime._internal.net.HTTPTransfer;
 import lime.app.Future;
 import lime.app.Promise;
 import lime.net.HTTPRequest;
+import lime.net.HTTPRequestHeader;
 import lime.system.ThreadPool;
 import lime.system.WorkOutput;
 
 class NativeHTTPRequest
 {
+	private static inline var MAX_REQUESTS:Int = 6;
+	private static inline var MAX_PREPARED:Float = 1073741824;
+	private static inline var PROGRESS_SECONDS:Float = 1 / 60;
+
 	private static var localThreadPool:ThreadPool;
 	private static var httpThreadPool:ThreadPool;
-	private static var cookieList:Array<String>;
 
-	private var bytes:Bytes;
-	private var bytesLoaded:Int;
-	private var bytesTotal:Int;
-	private var canceled:Bool;
+	private var job:Null<HTTPJob>;
 	private var parent:_IHTTPRequest;
-	private var promise:Promise<Bytes>;
-	private var timeout:Timer;
 
-	public function new()
-	{
-		timeout = null;
-	}
+	public function new() {}
 
 	public function cancel():Void
 	{
-		canceled = true;
-
-		if (timeout != null)
-		{
-			timeout.stop();
-			timeout = null;
-		}
+		final current:Null<HTTPJob> = job;
+		job = null;
+		if (current == null) return;
+		current.canceled = true;
+		#if sys
+		if (current.transfer != null) current.transfer.cancel();
+		#end
 	}
 
 	public function init(parent:_IHTTPRequest):Void
@@ -50,392 +46,238 @@ class NativeHTTPRequest
 	{
 		if (uri == null)
 		{
-			// As every other error, which HTTPRequest reads as an error response (#2719)
 			return cast Future.withError(new _HTTPRequestErrorResponse("The URI must not be null", null));
 		}
 
-		var promise:Promise<Bytes> = new Promise<Bytes>();
+		cancel();
+		final current:HTTPJob = {
+			owner: this,
+			promise: new Promise<Bytes>(),
+			uri: uri,
+			canceled: false
+		};
+		job = current;
 
-		this.promise = promise;
-
-		canceled = false;
-
-		// A URL is one whose scheme is http or https, in any case, and anything else is a path, so another scheme's
-		// URL with http:// later in it never goes to curl (#2611)
 		if (!~/^https?:\/\//i.match(uri))
 		{
-			if (localThreadPool == null)
-			{
-				localThreadPool = new ThreadPool(0, 1);
-				localThreadPool.onProgress.add(localThreadPool_onProgress);
-				localThreadPool.onComplete.add(localThreadPool_onComplete);
-				localThreadPool.onError.add(localThreadPool_onError);
-			}
-
-			localThreadPool.run(localThreadPool_doWork, {instance: this, uri: uri});
-		}
-		else
-		{
-			if (httpThreadPool == null)
-			{
-				httpThreadPool = new ThreadPool(0, 1);
-				httpThreadPool.onProgress.add(httpThreadPool_onProgress);
-				httpThreadPool.onComplete.add(httpThreadPool_onComplete);
-				httpThreadPool.onError.add(httpThreadPool_onError);
-			}
-
-			httpThreadPool.run(httpThreadPool_doWork, {instance: this, uri: uri, binary: binary});
+			if (localThreadPool == null) localThreadPool = createPool(1);
+			localThreadPool.run(loadFile, current);
+			return current.promise.future;
 		}
 
-		return promise.future;
+		#if sys
+		current.transfer = createTransfer(uri);
+		if (httpThreadPool == null) httpThreadPool = createPool(MAX_REQUESTS);
+		httpThreadPool.run(loadAddress, current);
+		return current.promise.future;
+		#else
+		return cast Future.withError(new _HTTPRequestErrorResponse("This platform cannot load " + uri, null));
+		#end
 	}
 
 	public function loadText(uri:String):Future<String>
 	{
-		var promise:Promise<String> = new Promise<String>();
-		var future:Future<Bytes> = loadData(uri, false);
-
+		final promise = new Promise<String>();
+		final future:Future<Bytes> = loadData(uri, false);
 		future.onProgress(promise.progress);
 		future.onError(promise.error);
-		future.onComplete(function(bytes:Bytes):Void
-		{
-			if (bytes == null)
-			{
-				promise.complete(null);
-			}
-			else
-			{
-				promise.complete(bytes.getString(0, bytes.length));
-			}
-		});
-
+		future.onComplete(bytes -> promise.complete(bytes == null ? null : bytes.getString(0, bytes.length)));
 		return promise.future;
 	}
 
-	private static function localThreadPool_doWork(state:Dynamic, output:WorkOutput):Void
+	private static function createPool(threads:Int):ThreadPool
 	{
-		var typedState:LocalWorkState = state;
-		var instance:NativeHTTPRequest = typedState.instance;
-		var path:String = typedState.uri;
-
-		instance.bytes = lime.utils.Bytes.fromFile(path);
-
-		if (instance.bytes != null)
-		{
-			output.sendProgress({
-				instance: instance,
-				promise: instance.promise,
-				bytesLoaded: instance.bytes.length,
-				bytesTotal: instance.bytes.length
-			});
-			output.sendComplete({instance: instance, promise: instance.promise, result: instance.bytes});
-		}
-		else
-		{
-			output.sendError({instance: instance, promise: instance.promise, error: "Cannot load file: " + path});
-		}
+		final pool = new ThreadPool(0, threads, MULTI_THREADED);
+		pool.onProgress.add(handleProgress);
+		pool.onComplete.add(handleComplete);
+		pool.onError.add(handleError);
+		return pool;
 	}
 
-	private static function localThreadPool_onComplete(state:LocalCompleteState):Void
+	private static function loadFile(state:Dynamic, output:WorkOutput):Void
 	{
-		var promise:Promise<Bytes> = state.promise;
-
-		if (promise.isError)
+		final job:HTTPJob = state;
+		final bytes:Null<Bytes> = lime.utils.Bytes.fromFile(job.uri);
+		if (bytes == null)
 		{
+			output.sendError({job: job, status: 0, error: "Cannot load file: " + job.uri, result: null});
 			return;
 		}
-
-		promise.complete(state.result);
-
-		var instance:NativeHTTPRequest = state.instance;
-
-		if (instance.timeout != null)
-		{
-			instance.timeout.stop();
-			instance.timeout = null;
-		}
-
-		instance.bytes = null;
-		instance.promise = null;
+		output.sendProgress({job: job, loaded: bytes.length, total: bytes.length});
+		output.sendComplete({job: job, status: 0, result: bytes});
 	}
 
-	private static function localThreadPool_onError(state:LocalErrorState):Void
+	#if sys
+	private function createTransfer(uri:String):HTTPTransfer
 	{
-		var promise:Promise<Bytes> = state.promise;
+		final transfer = new HTTPTransfer(uri);
+		transfer.method = Std.string(parent.method).toUpperCase();
+		transfer.timeout = parent.timeout;
+		transfer.followRedirects = parent.followRedirects;
+		transfer.verifyCertificates = parent.verifyCertificates;
+		transfer.manageCookies = parent.manageCookies;
 
-		promise.error(new _HTTPRequestErrorResponse(state.error, null));
-
-		var instance:NativeHTTPRequest = state.instance;
-
-		if (instance.timeout != null)
-		{
-			instance.timeout.stop();
-			instance.timeout = null;
-		}
-
-		instance.bytes = null;
-		instance.promise = null;
-	}
-
-	private static function localThreadPool_onProgress(state:LocalProgressState):Void
-	{
-		var promise:Promise<Bytes> = state.promise;
-
-		if (promise.isComplete || promise.isError)
-		{
-			return;
-		}
-
-		promise.progress(state.bytesLoaded, state.bytesTotal);
-	}
-
-	private static function httpThreadPool_doWork(state:Dynamic, output:WorkOutput):Void
-	{
-		var typedState:HttpWorkState = state;
-		var instance:NativeHTTPRequest = typedState.instance;
-		var uri:String = typedState.uri;
-		var parent:_IHTTPRequest = instance.parent;
-		var http:Http = new Http(uri);
-		var data:Bytes = parent.data;
-
-		if (data == null && parent.formData != null)
-		{
-			for (key in parent.formData.keys())
-			{
-				http.setParameter(key, Std.string(parent.formData.get(key)));
-			}
-		}
-
-		if (data != null)
-		{
-			http.setPostData(data.toString());
-		}
-
-		var contentType:String = null;
-
+		var contentType:Null<String> = null;
+		final names:Map<String, Bool> = [];
 		if (parent.headers != null)
 		{
 			for (header in parent.headers)
 			{
-				if (Std.string(header.name).toLowerCase() == "content-type")
-				{
-					contentType = header.value;
-				}
+				final name:String = Std.string(header.name);
+				names.set(name.toLowerCase(), true);
+				if (name.toLowerCase() == "content-type") contentType = header.value;
 				else
-				{
-					http.setHeader(header.name, header.value);
-				}
+					transfer.headers.push(new HTTPRequestHeader(name, header.value));
 			}
 		}
 
 		if (parent.contentType != null && (contentType == null || parent.contentType != "application/x-www-form-urlencoded"))
-		{
 			contentType = parent.contentType;
+		if (contentType != null) transfer.headers.push(new HTTPRequestHeader("Content-Type", contentType));
+		if (parent.userAgent != null) transfer.headers.push(new HTTPRequestHeader("User-Agent", parent.userAgent));
+		else if (!names.exists("user-agent")) transfer.headers.push(new HTTPRequestHeader("User-Agent", "lime"));
+		if (!names.exists("accept-encoding") && !names.exists("range")) transfer.headers.push(new HTTPRequestHeader("Accept-Encoding", "gzip"));
+
+		if (parent.data != null)
+		{
+			transfer.body = parent.data;
+			return transfer;
 		}
 
-		if (contentType != null)
+		final form:String = encodeForm(parent.formData);
+		if (form.length == 0) return transfer;
+		if (transfer.method == "GET" || transfer.method == "HEAD")
 		{
-			http.setHeader("Content-Type", contentType);
+			final hash:Int = uri.indexOf("#");
+			final plain:String = hash < 0 ? uri : uri.substr(0, hash);
+			transfer.url = plain + (plain.indexOf("?") < 0 ? "?" : "&") + form;
 		}
+		else
+			transfer.body = Bytes.ofString(form);
+		return transfer;
+	}
 
-		if (parent.userAgent != null)
+	private static function encodeForm(form:Null<Map<String, Dynamic>>):String
+	{
+		if (form == null) return "";
+		final parts:Array<String> = [];
+		for (key => value in form)
 		{
-			http.setHeader("User-Agent", parent.userAgent);
-		}
-
-		if (parent.manageCookies && cookieList != null && cookieList.length > 0)
-		{
-			http.setHeader("Cookie", cookieList.join("; "));
-		}
-
-		var responseStatus:Int = 0;
-		var responseOutput:BytesOutput = new BytesOutput();
-
-		http.onStatus = function(status:Int):Void
-		{
-			responseStatus = status;
-		};
-
-		http.onBytes = function(bytes:Bytes):Void
-		{
-			if (bytes != null && bytes.length > 0)
+			final name:String = StringTools.urlEncode(key) + "=";
+			if (key.indexOf("[]") >= 0 && (value is Array))
 			{
-				responseOutput.writeBytes(bytes, 0, bytes.length);
+				for (item in (value : Array<Dynamic>)) parts.push(name + StringTools.urlEncode(Std.string(item)));
 			}
+			else
+				parts.push(name + StringTools.urlEncode(Std.string(value)));
+		}
+		return parts.join("&");
+	}
+
+	private static function loadAddress(state:Dynamic, output:WorkOutput):Void
+	{
+		final job:HTTPJob = state;
+		final transfer:HTTPTransfer = job.transfer;
+		if (job.canceled) return;
+
+		var exact:Null<Bytes> = null;
+		var loose:Null<BytesOutput> = null;
+		var loaded:Int = 0;
+		var reported:Float = 0;
+
+		transfer.onData = (bytes, position, length) ->
+		{
+			if (exact == null && loose == null)
+			{
+				if (transfer.expected > 0 && transfer.expected < MAX_PREPARED) exact = Bytes.alloc(Std.int(transfer.expected));
+				else
+					loose = new BytesOutput();
+			}
+			if (exact != null) exact.blit(loaded, bytes, position, length);
+			else
+				loose.writeFullBytes(bytes, position, length);
+			loaded += length;
+
+			final now:Float = Sys.time();
+			if (now - reported < PROGRESS_SECONDS) return;
+			reported = now;
+			output.sendProgress({job: job, loaded: loaded, total: transfer.expected > 0 ? Std.int(transfer.expected) : 0});
 		};
 
 		try
 		{
-			var methodStr:String = Std.string(parent.method).toUpperCase();
-			var hasPostData:Bool = (data != null || parent.formData != null);
-			var isPost:Bool = (methodStr == "POST" || methodStr == "PUT" || hasPostData);
-
-			http.customRequest(isPost, responseOutput, null, methodStr);
-
-			var resultBytes:Bytes = responseOutput.getBytes();
-
-			output.sendProgress({
-				instance: instance,
-				promise: instance.promise,
-				bytesLoaded: resultBytes.length,
-				bytesTotal: resultBytes.length
-			});
-
-			output.sendComplete({
-				instance: instance,
-				promise: instance.promise,
-				status: responseStatus,
-				result: resultBytes
-			});
+			transfer.run();
 		}
 		catch (e:Dynamic)
 		{
-			output.sendError({
-				instance: instance,
-				promise: instance.promise,
-				status: responseStatus,
-				error: Std.string(e),
-				responseData: responseOutput.getBytes()
-			});
-		}
-	}
-
-	private static function httpThreadPool_onComplete(state:HttpCompleteState):Void
-	{
-		var instance:NativeHTTPRequest = state.instance;
-
-		if (instance.canceled)
-		{
+			if (!job.canceled) output.sendError({job: job, status: transfer.status, error: Std.string(e), result: null});
 			return;
 		}
+		if (job.canceled) return;
 
-		var promise:Promise<Bytes> = state.promise;
-
-		if (promise.isError)
+		var result:Bytes = exact != null ? exact : (loose != null ? loose.getBytes() : Bytes.alloc(0));
+		final encoding:Null<String> = transfer.header("Content-Encoding");
+		if (encoding != null && encoding.toLowerCase().indexOf("gzip") >= 0 && result.length > 0)
 		{
-			return;
+			final plain:Null<Bytes> = GZip.decompress(result);
+			if (plain == null)
+			{
+				output.sendError({job: job, status: transfer.status, error: "The server sent damaged compressed data", result: null});
+				return;
+			}
+			result = plain;
 		}
 
-		instance.parent.responseStatus = state.status;
-
-		if ((state.status >= 200 && state.status < 400) || state.status == 0)
-		{
-			promise.complete(state.result);
-		}
+		output.sendProgress({job: job, loaded: result.length, total: result.length});
+		if (transfer.status >= 400) output.sendError({job: job, status: transfer.status, error: "Status " + transfer.status, result: result});
 		else
-		{
-			promise.error(new _HTTPRequestErrorResponse("Status " + state.status, state.result));
-		}
+			output.sendComplete({job: job, status: transfer.status, result: result});
+	}
+	#end
 
-		cleanup(instance);
+	private static function handleProgress(state:Dynamic):Void
+	{
+		final job:HTTPJob = state.job;
+		if (job.canceled || job.promise.isComplete || job.promise.isError) return;
+		job.promise.progress(state.loaded, state.total);
 	}
 
-	private static function httpThreadPool_onError(state:HttpErrorState):Void
+	private static function handleComplete(state:Dynamic):Void
 	{
-		var instance:NativeHTTPRequest = state.instance;
-
-		if (instance.canceled)
-		{
-			return;
-		}
-
-		var promise:Promise<Bytes> = state.promise;
-
-		promise.error(new _HTTPRequestErrorResponse(state.error, null));
-
-		instance.parent.responseStatus = state.status;
-
-		cleanup(instance);
+		final job:HTTPJob = state.job;
+		if (!settle(job, state.status)) return;
+		job.promise.complete(state.result);
 	}
 
-	private static function httpThreadPool_onProgress(state:HttpProgressState):Void
+	private static function handleError(state:Dynamic):Void
 	{
-		var instance:NativeHTTPRequest = state.instance;
-
-		if (instance.canceled)
-		{
-			return;
-		}
-
-		var promise:Promise<Bytes> = state.promise;
-
-		if (promise.isComplete || promise.isError)
-		{
-			return;
-		}
-
-		promise.progress(state.bytesLoaded, state.bytesTotal);
+		if (state == null || !Reflect.hasField(state, "job")) return;
+		final job:HTTPJob = state.job;
+		if (!settle(job, state.status)) return;
+		job.promise.error(new _HTTPRequestErrorResponse(state.error, state.result));
 	}
 
-	private static function cleanup(instance:NativeHTTPRequest):Void
+	private static function settle(job:HTTPJob, status:Int):Bool
 	{
-		if (instance.timeout != null)
-		{
-			instance.timeout.stop();
-			instance.timeout = null;
-		}
-
-		instance.bytes = null;
-		instance.promise = null;
+		if (job.canceled || job.promise.isComplete || job.promise.isError) return false;
+		final owner:NativeHTTPRequest = job.owner;
+		if (owner.job == job) owner.job = null;
+		#if sys
+		if (job.transfer == null) return true;
+		owner.parent.responseStatus = status;
+		if (owner.parent.enableResponseHeaders) owner.parent.responseHeaders = job.transfer.responseHeaders;
+		#end
+		return true;
 	}
 }
 
-private typedef LocalWorkState =
+private typedef HTTPJob =
 {
-	var instance:NativeHTTPRequest;
+	var owner:NativeHTTPRequest;
+	var promise:Promise<Bytes>;
 	var uri:String;
-}
-
-private typedef LocalCompleteState =
-{
-	var instance:NativeHTTPRequest;
-	var promise:Promise<Bytes>;
-	var result:Bytes;
-}
-
-private typedef LocalErrorState =
-{
-	var instance:NativeHTTPRequest;
-	var promise:Promise<Bytes>;
-	var error:String;
-}
-
-private typedef LocalProgressState =
-{
-	var instance:NativeHTTPRequest;
-	var promise:Promise<Bytes>;
-	var bytesLoaded:Int;
-	var bytesTotal:Int;
-}
-
-private typedef HttpWorkState =
-{
-	var instance:NativeHTTPRequest;
-	var uri:String;
-	@:optional var binary:Bool;
-}
-
-private typedef HttpCompleteState =
-{
-	var instance:NativeHTTPRequest;
-	var promise:Promise<Bytes>;
-	var status:Int;
-	var result:Bytes;
-}
-
-private typedef HttpErrorState =
-{
-	var instance:NativeHTTPRequest;
-	var promise:Promise<Bytes>;
-	var status:Int;
-	var error:String;
-	var responseData:Bytes;
-}
-
-private typedef HttpProgressState =
-{
-	var instance:NativeHTTPRequest;
-	var promise:Promise<Bytes>;
-	var bytesLoaded:Int;
-	var bytesTotal:Int;
+	var canceled:Bool;
+	#if sys
+	@:optional var transfer:HTTPTransfer;
+	#end
 }

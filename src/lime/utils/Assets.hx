@@ -1,6 +1,5 @@
 package lime.utils;
 
-import haxe.io.Path;
 import haxe.CallStack;
 import haxe.Unserializer;
 
@@ -465,7 +464,7 @@ class Assets
 				else
 				{
 					libraries.set(id, library);
-					library.onChange.add(onChange.dispatch);
+					library.onChange.add(library_onChange);
 					promise.completeWith(library.load());
 				}
 			}).onError(function(error)
@@ -478,19 +477,17 @@ class Assets
 			if (libraryPaths.exists(id))
 			{
 				path = libraryPaths[id];
-				rootPath = Path.directory(path);
+				rootPath = @:privateAccess AssetManifest.__resolveRootPath(null, path);
 			}
 			else
 			{
+				rootPath = @:privateAccess AssetManifest.__resolveRootPath(null, path);
+
 				if (StringTools.endsWith(path, ".bundle"))
 				{
-					rootPath = path;
 					path += "/library.json";
 				}
-				else
-				{
-					rootPath = Path.directory(path);
-				}
+
 				path = __cacheBreak(path);
 			}
 

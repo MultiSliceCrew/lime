@@ -147,17 +147,11 @@ class MacPlatform extends PlatformTarget
 
 	private override function getDisplayHXML():HXML
 	{
-		var path = targetDirectory + "/haxe/" + buildType + ".hxml";
+		var current = getCurrentHXML(targetDirectory + "/haxe/" + buildType + ".hxml");
 
-		// try to use the existing .hxml file. however, if the project file was
-		// modified more recently than the .hxml, then the .hxml cannot be
-		// considered valid anymore. it may cause errors in editors like vscode.
-		if (FileSystem.exists(path)
-			&& (project.projectFilePath == null
-				|| !FileSystem.exists(project.projectFilePath)
-				|| (FileSystem.stat(path).mtime.getTime() > FileSystem.stat(project.projectFilePath).mtime.getTime())))
+		if (current != null)
 		{
-			return File.getContent(path);
+			return current;
 		}
 		else
 		{

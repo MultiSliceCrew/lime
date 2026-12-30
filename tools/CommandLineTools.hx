@@ -1521,6 +1521,8 @@ class CommandLineTools
 			HXProject._targetFlags = targetFlags;
 			HXProject._userDefines = userDefines;
 
+			projectFile = FileSystem.absolutePath(projectFile);
+
 			try
 			{
 				Sys.setCwd(Path.directory(projectFile));
@@ -1591,8 +1593,10 @@ class CommandLineTools
 
 		if (config != null)
 		{
+			var projectFilePath = project.projectFilePath;
 			config.merge(project);
 			project = config;
+			if (projectFilePath != null) project.projectFilePath = projectFilePath;
 		}
 
 		project.haxedefs.set("tools", version);
@@ -1876,7 +1880,7 @@ class CommandLineTools
 
 				if (catchDefine)
 				{
-					userDefines.set(argument, argValue);
+					userDefines.set(argument.substr(0, equals), argValue);
 					catchDefine = false;
 				}
 				else if (argument.substr(0, 2) == "-D")

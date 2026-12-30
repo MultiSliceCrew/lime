@@ -219,6 +219,10 @@ import lime.system.System;
 class Timer
 {
 	private static var sRunningTimers:Array<Timer> = [];
+	private static var sAddedTimers:Array<Timer> = [];
+	#if target.threaded
+	private static final sMutex:sys.thread.Mutex = new sys.thread.Mutex();
+	#end
 
 	private var mTime:Float;
 	private var mFireAt:Float;
@@ -238,9 +242,29 @@ class Timer
 	public function new(time_ms:Int)
 	{
 		mTime = time_ms;
-		sRunningTimers.push(this);
 		mFireAt = System.getTimer() + mTime;
 		mRunning = true;
+		#if target.threaded
+		sMutex.acquire();
+		sAddedTimers.push(this);
+		sMutex.release();
+		#else
+		sAddedTimers.push(this);
+		#end
+	}
+
+	private static function takeAdded():Void
+	{
+		if (sAddedTimers.length == 0) return;
+		#if target.threaded
+		sMutex.acquire();
+		#end
+		final added:Array<Timer> = sAddedTimers;
+		sAddedTimers = [];
+		#if target.threaded
+		sMutex.release();
+		#end
+		for (timer in added) sRunningTimers.push(timer);
 	}
 
 	/**

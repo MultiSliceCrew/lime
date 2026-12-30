@@ -106,6 +106,7 @@ class NativeApplication
 		if (pauseTimer > -1)
 		{
 			var offset = System.getTimer() - pauseTimer;
+			Timer.takeAdded();
 			for (timer in Timer.sRunningTimers)
 			{
 				if (timer.mRunning)
@@ -795,6 +796,7 @@ class NativeApplication
 	private function updateTimer():Void
 	{
 		#if (lime_cffi && !macro)
+		Timer.takeAdded();
 		if (Timer.sRunningTimers.length > 0)
 		{
 			var currentTime = System.getTimer();

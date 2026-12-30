@@ -4,6 +4,15 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Rewrote the HTTP requests of native targets, which ran one at a time and could only be read when they finished. Up to six run at once, connections to the same server are used again, `followRedirects`, `timeout`, `verifyCertificates`, `manageCookies` and `enableResponseHeaders` work, `cancel()` closes the connection right away, progress arrives while the data does, answers are asked for compressed with gzip, binary data is sent as it is, and secure servers that only have an IPv6 address can be reached.
+- `Downloader` and `DownloadQueue` use the same connections: cancelling is immediate, a stalled download fails after `timeout` instead of waiting forever, up to six files download at once, and a full disk is reported instead of tried again.
+- `haxe.Timer` can be created on any thread. Two threads doing it at the same time, or one while the timers ran, could lose timers or crash.
+- `lime display` gives the arguments for the options of the command. It gave the ones of the last build when the project file had not changed, whatever the options were, so `-DSOMETHING` was ignored.
+- `-D name=value`, with a space, defines `name`. It defined `name=value` as a whole.
+- The command-line tools work with native binaries of an older version, so a clone can be updated before its binaries are.
+- `FileDialog` opens without a window, or before there is one.
+- Merged the latest FunkinCrew/lime changes: `System.deviceFormFactor`, `isChromebook()`, `isDeXMode()`, `isGooglePlayOnPC()` and `isUbuntuTouch()`, and a value in `System.platformName`.
+- Brought fixes of Lime 8.4.1: lists of values in the forms of HTML5 requests, and repeated `<config>` elements.
 - Merged the latest FunkinCrew/lime changes: `Clipboard` reads and writes any kind of data (`getText`, `setText`, `hasText`, `getData`, `setData`, `hasData`, `getMimeTypes`), `System.showToast`, `System.requestPermission`, `System.sdkVersion`, `cacheDirectory` and `applicationExternalStorageDirectory`, more gamepad types, window icons with several sizes, suspending the audio on HTML5, a shorter audio delay (5 ms blocks) and newer SDL and BGFX. `Clipboard.text` stays, so older code keeps building. Window icons with several sizes read memory that was already gone, that is fixed too.
 - Rebuilding the native library of Lime reuses what did not change when `HXCPP_COMPILE_CACHE` is set, with the MultiSliceCrew hxcpp. A full rebuild on Linux with nothing changed went from about 6 minutes to 8 seconds.
 - The "Build and Push" workflow keeps a compile cache for each platform, Android is built on Linux, and each platform that finishes updates its own binaries. They used to be left out when any other platform failed or never got a machine. `ndll/<platform>/.project-tree` has the version of the native code that made them.

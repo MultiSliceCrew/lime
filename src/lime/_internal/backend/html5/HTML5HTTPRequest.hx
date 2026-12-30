@@ -78,18 +78,19 @@ class HTML5HTTPRequest
 			{
 				if (query.length > 0)
 					query += "&";
+				var name = StringTools.urlEncode(key) + "=";
 				var value:Dynamic = parent.formData.get(key);
 				if (key.indexOf("[]") > -1 && (value is Array))
 				{
 					var arrayValue:String = Lambda.map(value, function(v:String)
 					{
 						return StringTools.urlEncode(v);
-					}).join('&amp;${key}=');
-					query += StringTools.urlEncode(key) + "=" + arrayValue;
+					}).join("&" + name);
+					query += name + arrayValue;
 				}
 				else
 				{
-					query += StringTools.urlEncode(key) + "=" + StringTools.urlEncode(Std.string(value));
+					query += name + StringTools.urlEncode(Std.string(value));
 				}
 			}
 

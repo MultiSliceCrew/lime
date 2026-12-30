@@ -46,7 +46,7 @@ class FileDialog
 			}
 		}
 
-		NativeCFFI.lime_file_dialog_open_directory(window.__backend.handle, title, dialogCallback, defaultPath, allowMultiple);
+		NativeCFFI.lime_file_dialog_open_directory(__getHandle(window), title, dialogCallback, defaultPath, allowMultiple);
 		#end
 	}
 
@@ -70,11 +70,11 @@ class FileDialog
 		{
 			if (callback != null)
 			{
-				callback(filelist, filters != null ? filters[filterIndex] : null);
+				callback(filelist, filters != null && filterIndex >= 0 ? filters[filterIndex] : null);
 			}
 		}
 
-		NativeCFFI.lime_file_dialog_open_file(window.__backend.handle, title, dialogCallback, names, patterns, count, defaultPath, allowMultiple);
+		NativeCFFI.lime_file_dialog_open_file(__getHandle(window), title, dialogCallback, names, patterns, count, defaultPath, allowMultiple);
 		#end
 	}
 
@@ -103,9 +103,18 @@ class FileDialog
 			}
 		}
 
-		NativeCFFI.lime_file_dialog_save_file(window.__backend.handle, title, dialogCallback, names, patterns, count, defaultPath);
+		NativeCFFI.lime_file_dialog_save_file(__getHandle(window), title, dialogCallback, names, patterns, count, defaultPath);
 		#end
 	}
+
+	#if (lime_cffi && !macro)
+	@:noCompletion
+	private static function __getHandle(window:Window):Dynamic
+	{
+		if (window == null && lime.app.Application.current != null) window = lime.app.Application.current.window;
+		return window == null ? null : window.__backend.handle;
+	}
+	#end
 
 	@:noCompletion
 	private static function __applySaveFilterExtension(path:String, filter:FileDialogFilter):String

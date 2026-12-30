@@ -96,7 +96,15 @@ class CFFI
 					return Reflect.callMethod(result, result, args);
 				});
 				#else
-				return neko.Lib.load(__moduleNames.get(library), method, args);
+				try
+				{
+					return neko.Lib.load(__moduleNames.get(library), method, args);
+				}
+				catch (e:Dynamic)
+				{
+					__loaderTrace("Not in this version of the library: " + method);
+					return null;
+				}
 				#end
 				#else
 				return null;
