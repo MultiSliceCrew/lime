@@ -11,9 +11,11 @@ namespace lime
 	{
 		APPLICATION,
 		APPLICATION_STORAGE,
+		APPLICATION_EXTERNAL_STORAGE,
 		DESKTOP,
 		DOCUMENTS,
-		USER
+		USER,
+		CACHE
 	};
 
 	class System
@@ -24,6 +26,7 @@ namespace lime
 		static value GetPlatformLabel();
 		static value GetPlatformName();
 		static value GetPlatformVersion();
+		static int GetSDKVersion();
 		static double GetTimer();
 		static int GetTheme();
 		static value GetPowerInfo();
@@ -31,6 +34,8 @@ namespace lime
 		static bool GetAllowScreenTimeout();
 		static int GetDeviceForm();
 		static bool SetAllowScreenTimeout(bool allow);
+		static bool ShowToast(const char *message, int duration, int gravity, int xoffset, int yoffset);
+		static bool RequestPermission(const char *permission, value callback);
 		static void OpenFile(const char *path);
 		static void OpenURL(const char *url, const char *target = nullptr);
 		static value GetHint(const char *key);

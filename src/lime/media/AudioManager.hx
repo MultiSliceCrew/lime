@@ -13,32 +13,47 @@ import lime.media.miniaudio.MALogLevel;
 import lime.media.howlerjs.Howler;
 #end
 
+/**
+	The `AudioManager` class manages the global audio state of a Lime application.
+	It allows for initializing, suspending, resuming, and shutting down the underlying
+	audio engine or context.
+
+	Depending on the platform, the audio backend may vary, using a MiniAudio engine
+	on native targets and an `AudioContext` on HTML5.
+
+	@see lime.media.AudioSource
+	@see lime.media.AudioBuffer
+**/
 @:allow(lime._internal.backend.native.NativeApplication)
 class AudioManager
 {
 	#if (lime_miniaudio && lime_miniaudio_debug_output)
-	@:noCompletion
-	private static function onLog(level:MALogLevel, pMessage:String):Void
-	{
-		Log.println('${MAHelpers.log_level_to_string(level)}: ${pMessage}');
-	}
-	#end
-
-	@:noCompletion
-	private static var resumeOnFocus:Bool = false;
-
-	@:noCompletion
-	private static var active:Bool = true;
-
-	#if lime_miniaudio
-	#if lime_miniaudio_debug_output
+	/**
+		The MiniAudio log used to output debug messages from the engine.
+	**/
 	public static var log:MALog;
 	#end
+
+	#if lime_miniaudio
+	/**
+		The global MiniAudio engine used for audio playback.
+	**/
 	public static var engine:MAEngine;
-	#elseif (js && html5)
+	#end
+
+	#if (js && html5)
+	/**
+		The global `AudioContext` used for audio playback.
+	**/
 	public static var audioContext:js.html.audio.AudioContext;
 	#end
 
+	@:noCompletion private static var __resumeOnFocus:Bool = false;
+	@:noCompletion private static var __active:Bool = true;
+
+	/**
+		Initializes the audio engine or context, if it has not been created already.
+	**/
 	public static function init():Void
 	{
 		#if lime_miniaudio
@@ -63,9 +78,18 @@ class AudioManager
 			final config:MAEngineConfig = MAEngineConfig.init();
 
 			#if lime_miniaudio_debug_output
-			// Attach the debug logging output
+			// Attach the debug logging output.
 			config.pLog = log;
 			#end
+
+			// Force the channels to be only 2.
+			config.channels = 2;
+
+			// Keep the stereo mix in front left and right, leaving any extra device channels silent.
+			config.channelMixMode = MA_CHANNEL_MIX_MODE_SIMPLE;
+
+			// Cut the period from the default 10 ms to 5 ms for lower latency.
+			config.periodSizeInMilliseconds = 5;
 
 			#if ios
 			// Since we are doing our own modification to the `AVAudioSession` shared instance,
@@ -113,16 +137,11 @@ class AudioManager
 		#elseif (js && html5)
 		if (audioContext == null)
 		{
-			audioContext = cast untyped js.Syntax.code("new window.AudioContext ()");
+			audioContext = cast js.Syntax.code("window.AudioContext ? new window.AudioContext() : window.webkitAudioContext ? new window.webkitAudioContext() : null");
 
 			if (audioContext == null)
 			{
-				audioContext = cast untyped js.Syntax.code("new window.webkitAudioContext ()");
-
-				if (audioContext == null)
-				{
-					Log.error("Unable to create AudioContext for Web!");
-				}
+				Log.error("Unable to create AudioContext for Web!");
 			}
 		}
 		#end
@@ -137,6 +156,9 @@ class AudioManager
 		#end
 	}
 
+	/**
+		Stops the audio engine and releases its resources.
+	**/
 	public static function shutdown():Void
 	{
 		#if lime_miniaudio
@@ -146,6 +168,9 @@ class AudioManager
 			engine.uninit();
 			engine = null;
 		}
+
+		__active = true;
+		__resumeOnFocus = false;
 
 		#if lime_miniaudio_debug_output
 		if (log != null)
@@ -157,38 +182,60 @@ class AudioManager
 		#end
 	}
 
+	/**
+		Resumes audio playback after a call to `suspend()`.
+	**/
 	public static function resume():Void
 	{
-		if (active)
+		if (__active)
 			return;
 
 		#if lime_miniaudio
+		if (engine == null)
+			return;
+
 		engine.start();
+		#elseif (js && html5)
+		if (audioContext == null)
+			return;
+
+		audioContext.resume();
 		#end
 
-		active = true;
+		__active = true;
 	}
 
+	/**
+		Suspends audio playback until `resume()` is called.
+	**/
 	public static function suspend():Void
 	{
-		if (!active)
+		if (!__active)
 			return;
 
 		#if lime_miniaudio
+		if (engine == null)
+			return;
+
 		engine.stop();
+		#elseif (js && html5)
+		if (audioContext == null)
+			return;
+
+		audioContext.suspend();
 		#end
 
-		active = false;
+		__active = false;
 	}
 
 	@:noCompletion
 	private static function onActivate():Void
 	{
-		if (resumeOnFocus)
+		if (__resumeOnFocus)
 		{
-			resumeOnFocus = false;
+			__resumeOnFocus = false;
 
-			AudioManager.resume();
+			resume();
 		}
 	}
 
@@ -197,8 +244,16 @@ class AudioManager
 	{
 		if (lime.system.Lifecycle.keepAudioInBackground) return;
 
-		resumeOnFocus = resumeOnFocus || AudioManager.active;
+		__resumeOnFocus = __resumeOnFocus || __active;
 
-		AudioManager.suspend();
+		suspend();
 	}
+
+	#if (lime_miniaudio && lime_miniaudio_debug_output)
+	@:noCompletion
+	private static function onLog(level:MALogLevel, pMessage:String):Void
+	{
+		Log.println('${MAHelpers.log_level_to_string(level)}: ${pMessage}');
+	}
+	#end
 }

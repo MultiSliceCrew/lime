@@ -29,6 +29,23 @@
 namespace lime
 {
 
+#ifdef ANDROID
+	static void SDLCALL requestAndroidPermissionCallback(void *userdata, const char *permission, bool granted)
+	{
+		int base = 0;
+
+		gc_set_top_of_stack(&base, true);
+
+		AutoGCRoot *root = (AutoGCRoot *)userdata;
+
+		val_call2(root->get(), alloc_string(permission), alloc_bool(granted));
+
+		delete root;
+
+		gc_set_top_of_stack(0, true);
+	}
+#endif
+
 #ifdef HX_WINDOWS
 	value GetWMIValue(BSTR query, BSTR field)
 	{
@@ -159,6 +176,15 @@ namespace lime
 #endif
 	}
 
+	int System::GetSDKVersion()
+	{
+#ifdef ANDROID
+		return SDL_GetAndroidSDKVersion();
+#else
+		return -1;
+#endif
+	}
+
 	double System::GetTimer()
 	{
 		return SDL_GetTicksNS();
@@ -282,6 +308,24 @@ namespace lime
 		return allow;
 	}
 
+	bool System::ShowToast(const char *message, int duration, int gravity, int xoffset, int yoffset)
+	{
+#ifdef ANDROID
+		return SDL_ShowAndroidToast(message, duration, gravity, xoffset, yoffset);
+#else
+		return false;
+#endif
+	}
+
+	bool System::RequestPermission(const char *permission, value callback)
+	{
+#ifdef ANDROID
+		return SDL_RequestAndroidPermission(permission, requestAndroidPermissionCallback, new AutoGCRoot(callback));
+#else
+		return false;
+#endif
+	}
+
 	void System::OpenFile(const char *path)
 	{
 		SDL_OpenURL(path);
@@ -384,6 +428,20 @@ namespace lime
 				return alloc_null();
 			}
 
+			case APPLICATION_EXTERNAL_STORAGE:
+			{
+#ifdef ANDROID
+				const char *path = SDL_GetAndroidExternalStoragePath();
+
+				if (path)
+				{
+					return alloc_string(path);
+				}
+#endif
+
+				return alloc_null();
+			}
+
 			case DESKTOP:
 			{
 				const char *folder = SDL_GetUserFolder(SDL_FOLDER_DESKTOP);
@@ -415,6 +473,22 @@ namespace lime
 				if (folder)
 				{
 					return alloc_string(folder);
+				}
+
+				return alloc_null();
+			}
+
+			case CACHE:
+			{
+				char *cachePath = SDL_GetCachePath(company, title);
+
+				if (cachePath)
+				{
+					value result = alloc_string(cachePath);
+
+					SDL_free(cachePath);
+
+					return result;
 				}
 
 				return alloc_null();

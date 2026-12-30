@@ -233,7 +233,14 @@ class CommandLineTools
 					switch (haxelib.name)
 					{
 						case "hxcpp", "libhxcpp":
-							hxmlPath = Path.combine(haxelibPath, "tools/hxcpp/compile.hxml");
+							if (targetFlags.exists('exec'))
+							{
+								hxmlPath = Path.combine(haxelibPath, "tools/hxcpp/compile-cpp.hxml");
+							}
+							else
+							{
+								hxmlPath = Path.combine(haxelibPath, "tools/hxcpp/compile.hxml");
+							}
 
 						case "haxelib":
 							hxmlPath = Path.combine(haxelibPath, "../client.hxml");

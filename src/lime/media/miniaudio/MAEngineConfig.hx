@@ -13,6 +13,7 @@ class MAEngineConfig
 	public var pLog:MALog;
 	public var listenerCount:Int;
 	public var channels:Int;
+	public var channelMixMode:MAChannelMixMode;
 	public var sampleRate:Int;
 	public var periodSizeInFrames:Int;
 	public var periodSizeInMilliseconds:Int;
@@ -30,6 +31,7 @@ class MAEngineConfig
 		pLog = null;
 		listenerCount = 0;
 		channels = 0;
+		channelMixMode = MA_CHANNEL_MIX_MODE_RECTANGULAR;
 		sampleRate = 0;
 		periodSizeInFrames = 0;
 		periodSizeInMilliseconds = 0;
@@ -41,26 +43,6 @@ class MAEngineConfig
 		noAutoStart = false;
 		noDevice = false;
 		noClip = false;
-	}
-
-	public function toDynamicObject():Dynamic
-	{
-		return {
-			pLog: pLog,
-			listenerCount: listenerCount,
-			channels: channels,
-			sampleRate: sampleRate,
-			periodSizeInFrames: periodSizeInFrames,
-			periodSizeInMilliseconds: periodSizeInMilliseconds,
-			periods: periods,
-			spatializationVolumeSmoothTimeInFrames: spatializationVolumeSmoothTimeInFrames,
-			spatializationVolumeSmoothTimeInMilliseconds: spatializationVolumeSmoothTimeInMilliseconds,
-			defaultVolumeSmoothTimeInFrames: defaultVolumeSmoothTimeInFrames,
-			preMixStackSizeInBytes: preMixStackSizeInBytes,
-			noAutoStart: noAutoStart,
-			noDevice: noDevice,
-			noClip: noClip
-		}
 	}
 }
 #end

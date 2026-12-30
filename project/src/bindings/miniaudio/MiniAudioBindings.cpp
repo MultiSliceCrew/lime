@@ -1657,6 +1657,9 @@ namespace lime
 		// Periods Count Device Config
 		config.deviceConfig.periods = val_int(val_field(pConfig, val_id("periods")));
 
+		// Channel Mix Mode Config
+		config.deviceConfig.playback.channelMixMode = (ma_channel_mix_mode)val_int(val_field(pConfig, val_id("channelMixMode")));
+
 #ifdef MA_HAS_WASAPI
 		// WASAPI Device Config
 		config.deviceConfig.wasapi.usage = ma_wasapi_usage_games;
@@ -1667,6 +1670,7 @@ namespace lime
 		config.deviceConfig.aaudio.usage = ma_aaudio_usage_game;
 		config.deviceConfig.aaudio.contentType = ma_aaudio_content_type_sonification;
 		config.deviceConfig.aaudio.performanceMode = ma_aaudio_performance_mode_low_latency;
+		config.deviceConfig.aaudio.allowedCapturePolicy = ma_aaudio_allow_capture_by_all;
 #endif
 
 #ifdef LIME_MINIAUDIO_WITH_SDL3

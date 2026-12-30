@@ -27,9 +27,13 @@ class NativeCFFI
 	private static final lime_haxe_resource_init = Prime.load("lime", "lime_haxe_resource_init", "oov");
 	private static final lime_cffi_get_native_pointer = Prime.load("lime", "lime_cffi_get_native_pointer", "od");
 	private static final lime_clipboard_event_manager_register = Prime.load("lime", "lime_clipboard_event_manager_register", "oov");
+	private static final lime_clipboard_get_mime_types = Prime.load("lime", "lime_clipboard_get_mime_types", "o");
 	private static final lime_clipboard_get_text = Prime.load("lime", "lime_clipboard_get_text", "o");
 	private static final lime_clipboard_has_text = Prime.load("lime", "lime_clipboard_has_text", "b");
-	private static final lime_clipboard_set_text = Prime.load("lime", "lime_clipboard_set_text", "ov");
+	private static final lime_clipboard_set_text = Prime.load("lime", "lime_clipboard_set_text", "ob");
+	private static final lime_clipboard_get_data = Prime.load("lime", "lime_clipboard_get_data", "oob");
+	private static final lime_clipboard_has_data = Prime.load("lime", "lime_clipboard_has_data", "ob");
+	private static final lime_clipboard_set_data = Prime.load("lime", "lime_clipboard_set_data", "oob");
 	private static final lime_data_pointer_offset = Prime.load("lime", "lime_data_pointer_offset", "did");
 	private static final lime_deflate_compress = Prime.load("lime", "lime_deflate_compress", "oob");
 	private static final lime_deflate_decompress = Prime.load("lime", "lime_deflate_decompress", "oob");
@@ -170,9 +174,12 @@ class NativeCFFI
 	private static final lime_sensor_close = Prime.load("lime", "lime_sensor_close", "ib");
 	private static final lime_sensor_get_device_name = Prime.load("lime", "lime_sensor_get_device_name", "io");
 	private static final lime_sensor_get_device_type = Prime.load("lime", "lime_sensor_get_device_type", "ii");
+	private static final lime_system_get_sdk_version = Prime.load("lime", "lime_system_get_sdk_version", "i");
 	private static final lime_system_get_timer = Prime.load("lime", "lime_system_get_timer", "d");
 	private static final lime_system_get_theme = Prime.load("lime", "lime_system_get_theme", "i");
 	private static final lime_system_get_power_info = Prime.load("lime", "lime_system_get_power_info", "o");
+	private static final lime_system_show_toast = Prime.load("lime", "lime_system_show_toast", "oiiiib");
+	private static final lime_system_request_permission = Prime.load("lime", "lime_system_request_permission", "oob");
 	private static final lime_system_open_file = Prime.load("lime", "lime_system_open_file", "ov");
 	private static final lime_system_open_url = Prime.load("lime", "lime_system_open_url", "oov");
 	private static final lime_system_get_cpu_info = Prime.load("lime", "lime_system_get_cpu_info", "o");
@@ -215,6 +222,7 @@ class NativeCFFI
 	private static final lime_window_set_display_mode = Prime.load("lime", "lime_window_set_display_mode", "oov");
 	private static final lime_window_set_fullscreen = Prime.load("lime", "lime_window_set_fullscreen", "obb");
 	private static final lime_window_set_icon = Prime.load("lime", "lime_window_set_icon", "oov");
+	private static final lime_window_set_icon_with_alternatives = Prime.load("lime", "lime_window_set_icon_with_alternatives", "ooov");
 	private static final lime_window_set_maximized = Prime.load("lime", "lime_window_set_maximized", "obb");
 	private static final lime_window_set_minimized = Prime.load("lime", "lime_window_set_minimized", "obb");
 	private static final lime_window_set_mouse_lock = Prime.load("lime", "lime_window_set_mouse_lock", "obv");
@@ -263,9 +271,13 @@ class NativeCFFI
 	private static final lime_haxe_resource_init = CFFI.load("lime", "lime_haxe_resource_init", 2);
 	private static final lime_cffi_get_native_pointer = CFFI.load("lime", "lime_cffi_get_native_pointer", 1);
 	private static final lime_clipboard_event_manager_register = CFFI.load("lime", "lime_clipboard_event_manager_register", 2);
+	private static final lime_clipboard_get_mime_types = CFFI.load("lime", "lime_clipboard_get_mime_types", 0);
 	private static final lime_clipboard_get_text = CFFI.load("lime", "lime_clipboard_get_text", 0);
 	private static final lime_clipboard_has_text = CFFI.load("lime", "lime_clipboard_get_text", 0);
 	private static final lime_clipboard_set_text = CFFI.load("lime", "lime_clipboard_set_text", 1);
+	private static final lime_clipboard_get_data = CFFI.load("lime", "lime_clipboard_get_data", 2);
+	private static final lime_clipboard_has_data = CFFI.load("lime", "lime_clipboard_has_data", 1);
+	private static final lime_clipboard_set_data = CFFI.load("lime", "lime_clipboard_set_data", 2);
 	private static final lime_data_pointer_offset = CFFI.load("lime", "lime_data_pointer_offset", 2);
 	private static final lime_deflate_compress = CFFI.load("lime", "lime_deflate_compress", 2);
 	private static final lime_deflate_decompress = CFFI.load("lime", "lime_deflate_decompress", 2);
@@ -394,6 +406,9 @@ class NativeCFFI
 	private static final lime_system_get_theme = CFFI.load("lime", "lime_system_get_theme", 0);
 	private static final lime_system_get_power_info = CFFI.load("lime", "lime_system_get_power_info", 0);
 	private static final lime_system_get_cpu_info = CFFI.load("lime", "lime_system_get_cpu_info", 0);
+	private static final lime_system_get_sdk_version = CFFI.load("lime", "lime_system_get_sdk_version", 0);
+	private static final lime_system_show_toast = CFFI.load("lime", "lime_system_show_toast", 5);
+	private static final lime_system_request_permission = CFFI.load("lime", "lime_system_request_permission", 2);
 	private static final lime_system_open_file = CFFI.load("lime", "lime_system_open_file", 1);
 	private static final lime_system_open_url = CFFI.load("lime", "lime_system_open_url", 2);
 	private static final lime_system_get_preferred_locales = CFFI.load("lime", "lime_system_get_preferred_locales", 0);
@@ -442,6 +457,7 @@ class NativeCFFI
 	private static final lime_window_set_display_mode = CFFI.load("lime", "lime_window_set_display_mode", 2);
 	private static final lime_window_set_fullscreen = CFFI.load("lime", "lime_window_set_fullscreen", 2);
 	private static final lime_window_set_icon = CFFI.load("lime", "lime_window_set_icon", 2);
+	private static final lime_window_set_icon_with_alternatives = CFFI.load("lime", "lime_window_set_icon_with_alternatives", 3);
 	private static final lime_window_set_maximized = CFFI.load("lime", "lime_window_set_maximized", 2);
 	private static final lime_window_set_minimized = CFFI.load("lime", "lime_window_set_minimized", 2);
 	private static final lime_window_set_mouse_lock = CFFI.load("lime", "lime_window_set_mouse_lock", 2);
@@ -1360,7 +1376,7 @@ class NativeCFFI
 	private static final lime_bgfx_compile_shader_string = Prime.load("lime", "lime_bgfx_compile_shader_string", "ioooooob");
 	private static final lime_bgfx_compile_shader_file = Prime.load("lime", "lime_bgfx_compile_shader_file", "ioooooob");
 	private static final lime_bgfx_get_last_shader_message = Prime.load("lime", "lime_bgfx_get_last_shader_message", "o");
-	private static final lime_bgfx_reset = Prime.load("lime", "lime_bgfx_reset", "ioov");
+	private static final lime_bgfx_reset = Prime.load("lime", "lime_bgfx_reset", "iov");
 	private static final lime_bgfx_create_uniform = Prime.load("lime", "lime_bgfx_create_uniform", "oiio");
 	private static final lime_bgfx_create_uniform_freq = Prime.load("lime", "lime_bgfx_create_uniform_freq", "oiiio");
 	private static final lime_bgfx_set_uniform = Prime.load("lime", "lime_bgfx_set_uniform", "odiv");
@@ -1383,6 +1399,8 @@ class NativeCFFI
 	private static final lime_bgfx_create_frame_buffer_scaled = Prime.load("lime", "lime_bgfx_create_frame_buffer_scaled", "iioo");
 	private static final lime_bgfx_create_frame_buffer_from_textures = Prime.load("lime", "lime_bgfx_create_frame_buffer_from_textures", "obo");
 	private static final lime_bgfx_create_frame_buffer_from_attachments = Prime.load("lime", "lime_bgfx_create_frame_buffer_from_attachments", "obo");
+	private static final lime_bgfx_create_frame_buffer_from_swap_chain = Prime.load("lime", "lime_bgfx_create_frame_buffer_from_swap_chain", "oo");
+	private static final lime_bgfx_update_swap_chain = Prime.load("lime", "lime_bgfx_update_swap_chain", "oov");
 	private static final lime_bgfx_is_frame_buffer_valid = Prime.load("lime", "lime_bgfx_is_frame_buffer_valid", "ob");
 	private static final lime_bgfx_get_texture = Prime.load("lime", "lime_bgfx_get_texture", "oio");
 	private static final lime_bgfx_set_view_frame_buffer = Prime.load("lime", "lime_bgfx_set_view_frame_buffer", "iov");
@@ -1524,7 +1542,7 @@ class NativeCFFI
 	private static final lime_bgfx_compile_shader_string = CFFI.load("lime", "lime_bgfx_compile_shader_string", -1);
 	private static final lime_bgfx_compile_shader_file = CFFI.load("lime", "lime_bgfx_compile_shader_file", -1);
 	private static final lime_bgfx_get_last_shader_message = CFFI.load("lime", "lime_bgfx_get_last_shader_message", 0);
-	private static final lime_bgfx_reset = CFFI.load("lime", "lime_bgfx_reset", 3);
+	private static final lime_bgfx_reset = CFFI.load("lime", "lime_bgfx_reset", 2);
 	private static final lime_bgfx_create_uniform = CFFI.load("lime", "lime_bgfx_create_uniform", 3);
 	private static final lime_bgfx_create_uniform_freq = CFFI.load("lime", "lime_bgfx_create_uniform_freq", 4);
 	private static final lime_bgfx_set_uniform = CFFI.load("lime", "lime_bgfx_set_uniform", 3);
@@ -1547,6 +1565,8 @@ class NativeCFFI
 	private static final lime_bgfx_create_frame_buffer_scaled = CFFI.load("lime", "lime_bgfx_create_frame_buffer_scaled", 3);
 	private static final lime_bgfx_create_frame_buffer_from_textures = CFFI.load("lime", "lime_bgfx_create_frame_buffer_from_textures", 2);
 	private static final lime_bgfx_create_frame_buffer_from_attachments = CFFI.load("lime", "lime_bgfx_create_frame_buffer_from_attachments", 2);
+	private static final lime_bgfx_create_frame_buffer_from_swap_chain = CFFI.load("lime", "lime_bgfx_create_frame_buffer_from_swap_chain", 1);
+	private static final lime_bgfx_update_swap_chain = CFFI.load("lime", "lime_bgfx_update_swap_chain", 2);
 	private static final lime_bgfx_is_frame_buffer_valid = CFFI.load("lime", "lime_bgfx_is_frame_buffer_valid", 1);
 	private static final lime_bgfx_get_texture = CFFI.load("lime", "lime_bgfx_get_texture", 2);
 	private static final lime_bgfx_set_view_frame_buffer = CFFI.load("lime", "lime_bgfx_set_view_frame_buffer", 2);

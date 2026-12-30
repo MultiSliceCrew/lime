@@ -4,6 +4,9 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- Merged the latest FunkinCrew/lime changes: `Clipboard` reads and writes any kind of data (`getText`, `setText`, `hasText`, `getData`, `setData`, `hasData`, `getMimeTypes`), `System.showToast`, `System.requestPermission`, `System.sdkVersion`, `cacheDirectory` and `applicationExternalStorageDirectory`, more gamepad types, window icons with several sizes, suspending the audio on HTML5, a shorter audio delay (5 ms blocks) and newer SDL and BGFX. `Clipboard.text` stays, so older code keeps building. Window icons with several sizes read memory that was already gone, that is fixed too.
+- Rebuilding the native library of Lime reuses what did not change when `HXCPP_COMPILE_CACHE` is set, with the MultiSliceCrew hxcpp. A full rebuild on Linux with nothing changed went from about 6 minutes to 8 seconds.
+- The "Build and Push" workflow keeps a compile cache for each platform, Android is built on Linux, and each platform that finishes updates its own binaries. They used to be left out when any other platform failed or never got a machine. `ndll/<platform>/.project-tree` has the version of the native code that made them.
 - Added `ThreadPool.workerSetup`: a function that every worker thread runs before its first job, and again after it changes, to choose its priority or its name. `Future` and everything that loads in the background use it too.
 - Merged the latest FunkinCrew/lime changes: exact signatures for the Java fields that `JNI` opens and system headers of libdecor on Linux.
 - Gamepads are read every millisecond while the application waits for the next frame on Windows, macOS and Linux, instead of once per frame. Buttons are given the time they were read at, so at 60 frames per second a press looked up to 16 ms late, and one shorter than a frame could be lost. This only runs while a gamepad is connected.

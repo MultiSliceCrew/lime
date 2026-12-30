@@ -254,6 +254,11 @@ namespace lime
 		ClipboardEvent::eventObject = new AutoGCRoot(eventObject);
 	}
 
+	value lime_clipboard_get_mime_types()
+	{
+		return Clipboard::GetMimeTypes();
+	}
+
 	value lime_clipboard_get_text()
 	{
 		return Clipboard::GetText();
@@ -264,9 +269,24 @@ namespace lime
 		return Clipboard::HasText();
 	}
 
-	void lime_clipboard_set_text(value text)
+	bool lime_clipboard_set_text(value text)
 	{
-		Clipboard::SetText(val_string(text));
+		return Clipboard::SetText(text);
+	}
+
+	bool lime_clipboard_get_data(value mime_type, value bytes)
+	{
+		return Clipboard::GetData(mime_type, bytes);
+	}
+
+	bool lime_clipboard_has_data(value mime_type)
+	{
+		return Clipboard::HasData(mime_type);
+	}
+
+	bool lime_clipboard_set_data(value mime_types, value callback)
+	{
+		return Clipboard::SetData(mime_types, callback);
 	}
 
 	double lime_data_pointer_offset(double pointer, int offset)
@@ -1407,6 +1427,11 @@ namespace lime
 		return Hardware::SetThreadPriority(priority);
 	}
 
+	int lime_system_get_sdk_version()
+	{
+		return System::GetSDKVersion();
+	}
+
 	double lime_system_get_timer()
 	{
 		return System::GetTimer();
@@ -1435,6 +1460,16 @@ namespace lime
 	bool lime_system_set_allow_screen_timeout(bool allow)
 	{
 		return System::SetAllowScreenTimeout(allow);
+	}
+
+	bool lime_system_show_toast(value message, int duration, int gravity, int xoffset, int yoffset)
+	{
+		return System::ShowToast(val_string(message), duration, gravity, xoffset, yoffset);
+	}
+
+	bool lime_system_request_permission(value permission, value callback)
+	{
+		return System::RequestPermission(val_string(permission), callback);
 	}
 
 	int lime_system_get_windows_console_mode(int handleType)
@@ -1763,6 +1798,32 @@ namespace lime
 		targetWindow->SetIcon(&imageBuffer);
 	}
 
+	void lime_window_set_icon_with_alternatives(value window, value buffer, value altBuffers)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+
+		ImageBuffer imageBuffer = ImageBuffer(buffer);
+		std::vector<ImageBuffer *> altImageBuffers;
+
+		if (altBuffers)
+		{
+			int count = val_array_size(altBuffers);
+			altImageBuffers.reserve(count);
+
+			for (int i = 0; i < count; i++)
+			{
+				altImageBuffers.push_back(new ImageBuffer(val_array_i(altBuffers, i)));
+			}
+		}
+
+		targetWindow->SetIconWithAlternatives(&imageBuffer, altImageBuffers.data(), altImageBuffers.size());
+
+		for (ImageBuffer *altImageBuffer : altImageBuffers)
+		{
+			delete altImageBuffer;
+		}
+	}
+
 	bool lime_window_set_maximized(value window, bool maximized)
 	{
 		Window *targetWindow = (Window *)val_data(window);
@@ -2031,9 +2092,13 @@ namespace lime
 	DEFINE_PRIME2v(lime_haxe_resource_init);
 	DEFINE_PRIME1(lime_cffi_get_native_pointer);
 	DEFINE_PRIME2v(lime_clipboard_event_manager_register);
+	DEFINE_PRIME0(lime_clipboard_get_mime_types);
 	DEFINE_PRIME0(lime_clipboard_get_text);
 	DEFINE_PRIME0(lime_clipboard_has_text);
 	DEFINE_PRIME1v(lime_clipboard_set_text);
+	DEFINE_PRIME2(lime_clipboard_get_data);
+	DEFINE_PRIME1(lime_clipboard_has_data);
+	DEFINE_PRIME2(lime_clipboard_set_data);
 	DEFINE_PRIME2(lime_data_pointer_offset);
 	DEFINE_PRIME2(lime_deflate_compress);
 	DEFINE_PRIME2(lime_deflate_decompress);
@@ -2167,6 +2232,7 @@ namespace lime
 	DEFINE_PRIME0(lime_hardware_get_precise_timer);
 	DEFINE_PRIME0(lime_hardware_get_ticks_ns);
 	DEFINE_PRIME1(lime_hardware_set_thread_priority);
+	DEFINE_PRIME0(lime_system_get_sdk_version);
 	DEFINE_PRIME0(lime_system_get_timer);
 	DEFINE_PRIME0(lime_system_get_theme);
 	DEFINE_PRIME0(lime_system_get_power_info);
@@ -2177,6 +2243,8 @@ namespace lime
 	DEFINE_PRIME1(lime_system_set_allow_screen_timeout);
 	DEFINE_PRIME1(lime_system_get_hint);
 	DEFINE_PRIME2v(lime_system_set_hint);
+	DEFINE_PRIME5(lime_system_show_toast);
+	DEFINE_PRIME2(lime_system_request_permission);
 	DEFINE_PRIME2(lime_system_set_windows_console_mode);
 	DEFINE_PRIME0(lime_system_get_preferred_locales);
 	DEFINE_PRIME2v(lime_sensor_event_manager_register);
@@ -2222,6 +2290,7 @@ namespace lime
 	DEFINE_PRIME2v(lime_window_set_display_mode);
 	DEFINE_PRIME2(lime_window_set_fullscreen);
 	DEFINE_PRIME2v(lime_window_set_icon);
+	DEFINE_PRIME3v(lime_window_set_icon_with_alternatives);
 	DEFINE_PRIME2(lime_window_set_maximized);
 	DEFINE_PRIME2(lime_window_set_minimized);
 	DEFINE_PRIME2v(lime_window_set_mouse_lock);
