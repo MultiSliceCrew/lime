@@ -151,6 +151,47 @@ namespace lime
 #endif
 	}
 
+	int System::GetDeviceFormFactor()
+	{
+		return (int)SDL_GetDeviceFormFactor();
+	}
+
+	bool System::IsChromebook()
+	{
+#ifdef ANDROID
+		return SDL_IsChromebook();
+#else
+		return false;
+#endif
+	}
+
+	bool System::IsDeXMode()
+	{
+#ifdef ANDROID
+		return SDL_IsDeXMode();
+#else
+		return false;
+#endif
+	}
+
+	bool System::IsGooglePlayOnPC()
+	{
+#ifdef ANDROID
+		return SDL_IsGooglePlayOnPC();
+#else
+		return false;
+#endif
+	}
+
+	bool System::IsUbuntuTouch()
+	{
+#ifdef HX_LINUX
+		return SDL_IsUbuntuTouch();
+#else
+		return false;
+#endif
+	}
+
 	value System::GetPlatformLabel()
 	{
 #ifdef HX_WINDOWS
@@ -162,7 +203,7 @@ namespace lime
 
 	value System::GetPlatformName()
 	{
-		return alloc_null();
+		return alloc_string(SDL_GetPlatform());
 	}
 
 	value System::GetPlatformVersion()

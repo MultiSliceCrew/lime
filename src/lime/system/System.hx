@@ -94,6 +94,11 @@ class System
 	public static var deviceVendor(get, never):String;
 
 	/**
+		The form factor of the current device.
+	**/
+	public static var deviceFormFactor(get, never):FormFactor;
+
+	/**
 		The path to the directory containing the user's documents.
 	**/
 	public static var documentsDirectory(get, never):String;
@@ -264,6 +269,54 @@ class System
 		#end
 	}
 	#end
+
+	/**
+		Whether the application is running on a Chromebook, only supported on Android.
+	**/
+	public static function isChromebook():Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_system_is_chromebook();
+		#else
+		return false;
+		#end
+	}
+
+	/**
+		Whether the application is running on a Samsung DeX docking station, only supported on Android.
+	**/
+	public static function isDeXMode():Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_system_is_dex_mode();
+		#else
+		return false;
+		#end
+	}
+
+	/**
+		Whether the application is running on Google Play Games on PC, only supported on Android.
+	**/
+	public static function isGooglePlayOnPC():Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_system_is_google_play_on_pc();
+		#else
+		return false;
+		#end
+	}
+
+	/**
+		Whether the current platform is Ubuntu Touch, only supported on Linux.
+	**/
+	public static function isUbuntuTouch():Bool
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_system_is_ubuntu_touch();
+		#else
+		return false;
+		#end
+	}
 
 	/**
 		Returns information about the video display with the specified ID.
@@ -852,6 +905,15 @@ class System
 		}
 
 		return __deviceVendor;
+	}
+
+	private static function get_deviceFormFactor():FormFactor
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_system_get_device_form_factor();
+		#else
+		return UNKNOWN;
+		#end
 	}
 
 	private static function get_desktopDirectory():String

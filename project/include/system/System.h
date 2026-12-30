@@ -23,6 +23,11 @@ namespace lime
 	  public:
 		static value GetDeviceModel();
 		static value GetDeviceVendor();
+		static int GetDeviceFormFactor();
+		static bool IsChromebook();
+		static bool IsDeXMode();
+		static bool IsGooglePlayOnPC();
+		static bool IsUbuntuTouch();
 		static value GetPlatformLabel();
 		static value GetPlatformName();
 		static value GetPlatformVersion();
