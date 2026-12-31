@@ -11,7 +11,7 @@
 namespace lime
 {
 
-	static bool DecodeWithReader(File *file, ImageBuffer *imageBuffer)
+	static bool DecodeWithReader(File *file, ImageBuffer *imageBuffer, PixelFormat format, bool premultiplied)
 	{
 		SDL_IOStream *stream = (SDL_IOStream *)file->handle;
 		const Sint64 start = SDL_TellIO(stream);
@@ -27,7 +27,7 @@ namespace lime
 
 		if (memory)
 		{
-			return PNGReader::Decode(memory + start, length, imageBuffer);
+			return PNGReader::Decode(memory + start, length, imageBuffer, format, premultiplied);
 		}
 
 		unsigned char *data = (unsigned char *)SDL_malloc(length);
@@ -44,7 +44,7 @@ namespace lime
 			success = SDL_ReadIO(stream, data, length) == length;
 		}
 
-		success = success && PNGReader::Decode(data, length, imageBuffer);
+		success = success && PNGReader::Decode(data, length, imageBuffer, format, premultiplied);
 		SDL_free(data);
 
 		if (!success)
@@ -57,6 +57,12 @@ namespace lime
 
 	bool PNG::Decode(File *file, ImageBuffer *imageBuffer)
 	{
+		const PixelFormat format = imageBuffer->format;
+		const bool premultiplied = imageBuffer->premultiplied;
+
+		imageBuffer->format = RGBA32;
+		imageBuffer->premultiplied = false;
+
 		if (!file->handle)
 		{
 			return false;
@@ -67,7 +73,7 @@ namespace lime
 			return false;
 		}
 
-		if (DecodeWithReader(file, imageBuffer))
+		if (DecodeWithReader(file, imageBuffer, format, premultiplied))
 		{
 			return true;
 		}

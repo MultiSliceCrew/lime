@@ -19,7 +19,7 @@ namespace lime
 	{
 	  public:
 		static bool ReadHeader(const unsigned char *data, size_t length, PNGHeader *header);
-		static bool Decode(const unsigned char *data, size_t length, ImageBuffer *imageBuffer);
+		static bool Decode(const unsigned char *data, size_t length, ImageBuffer *imageBuffer, PixelFormat format = RGBA32, bool premultiplied = false);
 		static unsigned char *Encode(const unsigned char *pixels, int width, int height, int stride, int level, size_t *length);
 	};
 

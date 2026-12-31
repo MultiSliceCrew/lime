@@ -575,12 +575,12 @@ class Image
 		@param	bytes	A `Bytes` holding encoded image data
 		@return	A new `Image` instance
 	**/
-	public static function fromBytes(bytes:Bytes):Image
+	public static function fromBytes(bytes:Bytes, format:Null<PixelFormat> = null, premultiplied:Null<Bool> = null):Image
 	{
 		if (bytes == null)
 			return null;
 		var image = new Image();
-		if (image.__fromBytes(bytes))
+		if (image.__fromBytes(bytes, null, __decodingFormat(format), __decodingPremultiplied(premultiplied)))
 		{
 			return image;
 		}
@@ -620,12 +620,12 @@ class Image
 		@param	path	The source file path or URL of an encoded image file
 		@return	A new `Image` instance
 	**/
-	public static function fromFile(path:String):Image
+	public static function fromFile(path:String, format:Null<PixelFormat> = null, premultiplied:Null<Bool> = null):Image
 	{
 		if (path == null)
 			return null;
 		var image = new Image();
-		if (image.__fromFile(path))
+		if (image.__fromFile(path, null, null, __decodingFormat(format), __decodingPremultiplied(premultiplied)))
 		{
 			return image;
 		}
@@ -801,7 +801,7 @@ class Image
 		@param	bytes	A `Bytes` instance
 		@return	A `Future` to return a new `Image` instance
 	**/
-	public static function loadFromBytes(bytes:Bytes):Future<Image>
+	public static function loadFromBytes(bytes:Bytes, format:Null<PixelFormat> = null, premultiplied:Null<Bool> = null):Future<Image>
 	{
 		if (bytes == null)
 			return Future.withValue(null);
@@ -836,7 +836,7 @@ class Image
 		return loadFromBase64(Base64.encode(bytes), type);
 		#end
 		#else
-		return new Future(fromBytes.bind(bytes), true);
+		return new Future(fromBytes.bind(bytes, __decodingFormat(format), __decodingPremultiplied(premultiplied)), true);
 		#end
 	}
 
@@ -845,7 +845,7 @@ class Image
 		@param	path	A file path or URL containing an encoded image
 		@return	A `Future` to return a new `Image` instance
 	**/
-	public static function loadFromFile(path:String):Future<Image>
+	public static function loadFromFile(path:String, format:Null<PixelFormat> = null, premultiplied:Null<Bool> = null):Future<Image>
 	{
 		if (path == null)
 			return Future.withValue(null);
@@ -855,8 +855,10 @@ class Image
 		#else
 		// The bytes are decoded by loadFromBytes, on a worker: a request for an
 		// Image would decode them as it completes, on the main thread
+		final wantedFormat = __decodingFormat(format);
+		final wantedPremultiplied = __decodingPremultiplied(premultiplied);
 		var request = new HTTPRequest<Bytes>();
-		return request.load(path).then(loadFromBytes).then(function(image)
+		return request.load(path).then(bytes -> loadFromBytes(bytes, wantedFormat, wantedPremultiplied)).then(function(image)
 		{
 			if (image != null)
 			{
@@ -1337,7 +1339,56 @@ class Image
 		#end
 	}
 
-	@:noCompletion private function __fromBytes(bytes:Bytes, onload:Image->Void = null):Bool
+	#if (target.threaded && !macro)
+	@:noCompletion private static var __decoding:sys.thread.Tls<Null<{format:PixelFormat, premultiplied:Bool}>> = new sys.thread.Tls();
+	#else
+	@:noCompletion private static var __decoding:{value:Null<{format:PixelFormat, premultiplied:Bool}>} = {value: null};
+	#end
+
+	public static function decodeAs<T>(format:PixelFormat, premultiplied:Bool, load:Void->T):T
+	{
+		final previous = __decoding.value;
+		__decoding.value = {format: format, premultiplied: premultiplied};
+
+		var result:T;
+
+		try
+		{
+			result = load();
+		}
+		catch (e:Dynamic)
+		{
+			__decoding.value = previous;
+			throw e;
+		}
+
+		__decoding.value = previous;
+		return result;
+	}
+
+	@:noCompletion private static function __decodingFormat(format:Null<PixelFormat>):Null<PixelFormat>
+	{
+		return format != null ? format : __decoding.value?.format;
+	}
+
+	@:noCompletion private static function __decodingPremultiplied(premultiplied:Null<Bool>):Bool
+	{
+		return premultiplied != null ? premultiplied : (__decoding.value?.premultiplied == true);
+	}
+
+	@:noCompletion private function __finishDecoding(format:Null<PixelFormat>, premultiplied:Bool):Void
+	{
+		if (buffer == null || buffer.data == null)
+			return;
+
+		if (format != null && buffer.format != format)
+			this.format = format;
+
+		if (premultiplied && !buffer.premultiplied)
+			this.premultiplied = true;
+	}
+
+	@:noCompletion private function __fromBytes(bytes:Bytes, onload:Image->Void = null, format:Null<PixelFormat> = null, premultiplied:Bool = false):Bool
 	{
 		#if (js && html5)
 		if (bytes == null || bytes.length == 0)
@@ -1401,9 +1452,15 @@ class Image
 
 		var imageBuffer:ImageBuffer = new ImageBuffer(new UInt8Array(Bytes.alloc(0)));
 
+		if (format != null)
+			imageBuffer.format = format;
+
+		imageBuffer.premultiplied = premultiplied;
+
 		if (NativeCFFI.lime_image_load_bytes(bytes, imageBuffer))
 		{
 			__fromImageBuffer(imageBuffer);
+			__finishDecoding(format, premultiplied);
 
 			if (onload != null)
 			{
@@ -1419,7 +1476,8 @@ class Image
 		return false;
 	}
 
-	@:noCompletion private function __fromFile(path:String, onload:Image->Void = null, onerror:Void->Void = null):Bool
+	@:noCompletion private function __fromFile(path:String, onload:Image->Void = null, onerror:Void->Void = null, format:Null<PixelFormat> = null,
+			premultiplied:Bool = false):Bool
 	{
 		#if (js && html5)
 		var image:JSImage = untyped js.Syntax.code('new window.Image ()');
@@ -1463,9 +1521,15 @@ class Image
 		#elseif (lime_cffi && !macro)
 		var buffer:ImageBuffer = new ImageBuffer(new UInt8Array(Bytes.alloc(0)));
 
+		if (format != null)
+			buffer.format = format;
+
+		buffer.premultiplied = premultiplied;
+
 		if (NativeCFFI.lime_image_load_file(path, buffer))
 		{
 			__fromImageBuffer(buffer);
+			__finishDecoding(format, premultiplied);
 
 			if (onload != null)
 			{

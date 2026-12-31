@@ -10,6 +10,8 @@ MultiSliceCrew fork
 - Pausing, stopping and seeking a sound, changing its volume and leaving the application no longer click.
 - `AudioManager.glitches` tells how many times the device ran out of sound, which is what a crackle is, and `AudioManager.period` changes how much it buffers, in milliseconds, also while sounds play.
 - Changing `pitch` gives the exact speed. miniaudio rounds it down to thousandths, so a sound that went back to normal speed was 0.08% slow, which is 100 ms every two minutes.
+- PNG files can be decoded straight into the format that textures use, with the alpha multiplied: `Image.fromFile(path, BGRA32, true)`, or `Image.decodeAs(BGRA32, true, load)` for everything that `load` reads. Decoding first and converting later went over the whole picture two more times. 1755 pictures (4.6 GB of pixels) take 3.6 s instead of 7.2 s, with the same pixels.
+- `Window.setIconWithAlternatives` takes images of any format, like `setIcon`.
 - `Image.grayscale`, `invert`, `adjust` and `tint` (about 30x faster), `flip`, `rotate`, `copyChannel`, `merge`, `threshold`, `floodFill`, `getPixels`, `setPixels` and `getColorBoundsRect` run in native code. They were loops in Haxe.
 - `Image.adjust` turned dark channels white, because their value minus 128 was read as a number without sign.
 - `Image.floodFill` works on images that are part of a larger buffer, where it filled other pixels, and fills an area of a single pixel.

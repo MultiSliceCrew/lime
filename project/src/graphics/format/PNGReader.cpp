@@ -1,4 +1,5 @@
 #include <graphics/format/PNGReader.h>
+#include <graphics/utils/ImageDataUtil.h>
 #include <hx/CFFI.h>
 #include <libdeflate.h>
 #include <limits.h>
@@ -525,8 +526,98 @@ namespace lime
 			return result == LIBDEFLATE_SUCCESS;
 		}
 
-		bool unfilter(const PNGHeader &header, const Chunks &chunks, unsigned char *raw, size_t rawStride, unsigned char *target)
+		struct Output
 		{
+			PixelFormat format;
+			bool multiplied;
+
+			bool plain() const
+			{
+				return format == RGBA32 && !multiplied;
+			}
+
+			void write(unsigned char *dst, const unsigned char *src, int width, bool transparent) const
+			{
+				lime_image_util_convert(dst, width * 4, 0, format, multiplied && transparent ? 1 : 0, src, width * 4, 0, RGBA32, 0, width, 1);
+			}
+		};
+
+		bool unfilterInto(const PNGHeader &header, const Chunks &chunks, const unsigned char *raw, size_t rawStride, unsigned char *target, const Output &output)
+		{
+			const int width = header.width;
+			const size_t stride = (size_t)width * 4;
+			std::vector<unsigned char> rows(stride * 2, 0);
+			unsigned char *current = &rows[stride];
+			unsigned char *other = &rows[0];
+			const unsigned char *prev = other;
+			uint32_t key = 0;
+
+			if (chunks.hasKey)
+			{
+				const unsigned char bytes[4] = {chunks.key[0], chunks.key[1], chunks.key[2], 255};
+				memcpy(&key, bytes, 4);
+			}
+
+			for (int y = 0; y < header.height; y++)
+			{
+				const unsigned char *src = raw + (size_t)y * (rawStride + 1);
+				unsigned char *dst = target + (size_t)y * stride;
+
+				if (src[0] > 4)
+				{
+					return false;
+				}
+
+				if (header.colorType == 6 && src[0] == 0)
+				{
+					prev = src + 1;
+					output.write(dst, prev, width, true);
+					continue;
+				}
+
+				if (header.colorType == 6)
+				{
+					rowPixels<4>(src[0], src + 1, prev, current, width);
+				}
+				else
+				{
+					rowPixels<3>(src[0], src + 1, prev, current, width);
+				}
+
+				output.write(dst, current, width, header.colorType == 6);
+
+				if (chunks.hasKey)
+				{
+					for (int x = 0; x < width; x++)
+					{
+						if (loadPixel<4>(current + x * 4) == key)
+						{
+							if (output.multiplied)
+							{
+								storePixel(dst + x * 4, 0);
+							}
+							else
+							{
+								dst[x * 4 + (output.format == ARGB32 ? 0 : 3)] = 0;
+							}
+						}
+					}
+				}
+
+				prev = current;
+				std::swap(current, other);
+			}
+
+			return true;
+		}
+
+		bool unfilter(const PNGHeader &header, const Chunks &chunks, unsigned char *raw, size_t rawStride, unsigned char *target, const Output &output)
+		{
+			if (!output.plain() && (header.colorType == 2 || header.colorType == 6))
+			{
+				return unfilterInto(header, chunks, raw, rawStride, target, output);
+			}
+
 			const int width = header.width;
 			const int height = header.height;
 			const size_t stride = (size_t)width * 4;
@@ -605,6 +696,11 @@ namespace lime
 				}
 			}
 
+			if (!output.plain() && step == 1)
+			{
+				output.write((unsigned char *)colors, (const unsigned char *)colors, colorCount, true);
+			}
+
 			for (int y = 0; y < height; y++)
 			{
 				unsigned char *row = raw + (size_t)y * (rawStride + 1);
@@ -627,6 +723,11 @@ namespace lime
 						dst[1] = row[0];
 						dst[2] = row[0];
 						dst[3] = row[1];
+					}
+
+					if (!output.plain())
+					{
+						output.write(dst - stride, dst - stride, width, true);
 					}
 				}
 				else if (depth == 8)
@@ -869,7 +970,7 @@ namespace lime
 		return true;
 	}
 
-	bool PNGReader::Decode(const unsigned char *data, size_t length, ImageBuffer *imageBuffer)
+	bool PNGReader::Decode(const unsigned char *data, size_t length, ImageBuffer *imageBuffer, PixelFormat format, bool premultiplied)
 	{
 		PNGHeader header;
 
@@ -934,7 +1035,8 @@ namespace lime
 
 		if (success)
 		{
-			success = unfilter(header, chunks, raw, (size_t)rawStride, target);
+			const Output output = {format, premultiplied};
+			success = unfilter(header, chunks, raw, (size_t)rawStride, target, output);
 		}
 
 		free(raw);
@@ -942,6 +1044,12 @@ namespace lime
 		if (blocking)
 		{
 			gc_exit_blocking();
+		}
+
+		if (success)
+		{
+			imageBuffer->format = format;
+			imageBuffer->premultiplied = premultiplied;
 		}
 
 		return success;

@@ -763,7 +763,8 @@ class NativeWindow
 		if (handle != null)
 		{
 			#if (!macro && lime_cffi)
-			NativeCFFI.lime_window_set_icon_with_alternatives(handle, image.buffer, [for (i in altImages) i.buffer]);
+			var buffer = __getIconBuffer(image);
+			if (buffer != null) NativeCFFI.lime_window_set_icon_with_alternatives(handle, buffer, [for (i in altImages) __getIconBuffer(i)].filter(i -> i != null));
 			#end
 		}
 	}
