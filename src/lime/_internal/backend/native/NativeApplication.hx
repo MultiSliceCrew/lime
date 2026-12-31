@@ -33,6 +33,13 @@ import lime.ui.Window;
 import lime.utils.Bytes;
 import lime.utils.DroppedFile;
 
+#if linux
+@:buildXml('
+<linker id="exe">
+	<flag value="-Wl,-rpath,$ORIGIN" />
+</linker>
+')
+#end
 @:access(haxe.Timer)
 @:access(lime._internal.backend.native.NativeCFFI)
 @:access(lime._internal.backend.native.NativeOpenGLRenderContext)
