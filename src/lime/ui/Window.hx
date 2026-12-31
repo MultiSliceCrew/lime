@@ -155,7 +155,7 @@ class Window
 	/**
 		Refresh rate of the screen the window is on, in hertz. `0` when it is not known.
 	**/
-	public var refreshRate(get, never):Int;
+	public var refreshRate(get, never):Float;
 	/**
 		Space taken by notches, rounded corners and system bars on each side, in window pixels.
 	**/
@@ -514,7 +514,7 @@ class Window
 		return current != null ? current.id : -1;
 	}
 
-	@:noCompletion private function get_refreshRate():Int
+	@:noCompletion private function get_refreshRate():Float
 	{
 		var current = display;
 		if (current == null || current.currentMode == null) return 0;

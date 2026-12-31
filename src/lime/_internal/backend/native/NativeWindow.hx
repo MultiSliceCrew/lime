@@ -50,7 +50,7 @@ class NativeWindow
 		this.parent = parent;
 
 		cursor = DEFAULT;
-		displayMode = new DisplayMode(0, 0, 0, 0);
+		displayMode = new DisplayMode();
 
 		var attributes = parent.__attributes;
 		var contextAttributes = attributes.context != null ? attributes.context : {};
@@ -336,10 +336,12 @@ class NativeWindow
 		{
 			#if (!macro && lime_cffi)
 			var data:Dynamic = NativeCFFI.lime_window_get_display_mode(handle);
-			displayMode.width = data.width;
-			displayMode.height = data.height;
-			displayMode.pixelFormat = data.pixelFormat;
-			displayMode.refreshRate = data.refreshRate;
+
+			if (data != null)
+			{
+				displayMode = new DisplayMode(data.width, data.height, data.refreshRate, data.pixelDensity, data.refreshRateNumerator,
+					data.refreshRateDenominator);
+			}
 			#end
 		}
 
@@ -632,11 +634,9 @@ class NativeWindow
 			#if (!macro && lime_cffi)
 			NativeCFFI.lime_window_set_display_mode(handle, value);
 			#end
-
-			displayMode = value;
 		}
 
-		return displayMode;
+		return value;
 	}
 
 	public function setMouseLock(value:Bool):Bool

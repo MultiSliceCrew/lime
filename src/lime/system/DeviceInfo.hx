@@ -167,7 +167,7 @@ class DeviceInfo
 				{
 					info.screenWidth = display.currentMode.width;
 					info.screenHeight = display.currentMode.height;
-					info.refreshRate = display.currentMode.refreshRate;
+					info.refreshRate = Math.round(display.currentMode.refreshRate);
 				}
 				info.dpi = display.dpi;
 			}

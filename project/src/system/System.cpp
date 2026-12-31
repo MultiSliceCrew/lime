@@ -550,7 +550,7 @@ namespace lime
 		return numDisplays;
 	}
 
-	value System::GetDisplay(int id)
+	bool System::GetDisplay(int id, value display)
 	{
 		if (id == 0)
 			id = SDL_GetPrimaryDisplay();
@@ -559,122 +559,46 @@ namespace lime
 
 		if (displayName == NULL)
 		{
-			return alloc_null();
+			return false;
 		}
-
-		value display = alloc_empty_object();
 
 		alloc_field(display, val_id("name"), alloc_string(displayName));
 
 		SDL_Rect bounds = {0, 0, 0, 0};
-
 		SDL_GetDisplayBounds(id, &bounds);
+		Rectangle::Value(val_field(display, val_id("bounds")), bounds.x, bounds.y, bounds.w, bounds.h);
 
-		alloc_field(display, val_id("bounds"), Rectangle(bounds.x, bounds.y, bounds.w, bounds.h).Value());
-
-		SDL_Rect usable = {0, 0, 0, 0};
-
+		SDL_Rect usable = bounds;
 		SDL_GetDisplayUsableBounds(id, &usable);
+		Rectangle::Value(val_field(display, val_id("safeArea")), usable.x, usable.y, usable.w, usable.h);
 
-		alloc_field(display, val_id("safeArea"), Rectangle(usable.x, usable.y, usable.w, usable.h).Value());
-
-		const SDL_DisplayMode *displayMode = SDL_GetDesktopDisplayMode(id);
-
-		float pixelDensity = displayMode ? displayMode->pixel_density : 1.0f;
-
-		float contentScale = SDL_GetDisplayContentScale(id);
-
-		if (contentScale == 0.0f)
-		{
-			contentScale = 1.0f;
-		}
-
-#if defined(ANDROID) || defined(IPHONE)
-		float dpi = pixelDensity * contentScale * 160.0f;
-#else
-		float dpi = pixelDensity * contentScale * 96.0f;
-#endif
-
-		alloc_field(display, val_id("dpi"), alloc_float(dpi));
-
+		alloc_field(display, val_id("contentScale"), alloc_float(SDL_GetDisplayContentScale(id)));
 		alloc_field(display, val_id("orientation"), alloc_int((int)SDL_GetCurrentDisplayOrientation(id)));
 
-		DisplayMode mode;
+		DisplayMode::Value(val_field(display, val_id("currentMode")), SDL_GetCurrentDisplayMode(id));
 
-		if (displayMode)
+		return true;
+	}
+
+	value System::GetSupportedDisplayModes(int id)
+	{
+		if (id == 0)
+			id = SDL_GetPrimaryDisplay();
+
+		int count = 0;
+
+		SDL_DisplayMode **modes = SDL_GetFullscreenDisplayModes(id, &count);
+
+		value supportedModes = alloc_array(count);
+
+		for (int i = 0; i < count; i++)
 		{
-			mode.height = displayMode->h;
-
-			switch (displayMode->format)
-			{
-				case SDL_PIXELFORMAT_ARGB8888:
-
-					mode.pixelFormat = ARGB32;
-					break;
-
-				case SDL_PIXELFORMAT_BGRA8888:
-				case SDL_PIXELFORMAT_BGRX8888:
-
-					mode.pixelFormat = BGRA32;
-					break;
-
-				default:
-
-					mode.pixelFormat = RGBA32;
-			}
-
-			mode.refreshRate = displayMode->refresh_rate;
-			mode.width = displayMode->w;
-
-			alloc_field(display, val_id("currentMode"), mode.Value());
-		}
-		else
-		{
-			alloc_field(display, val_id("currentMode"), alloc_null());
+			val_array_set_i(supportedModes, i, DisplayMode::Value(alloc_empty_object(), modes[i]));
 		}
 
-		int numDisplayModes;
+		SDL_free(modes);
 
-		SDL_DisplayMode **displayModes = SDL_GetFullscreenDisplayModes(id, &numDisplayModes);
-
-		value supportedModes = alloc_array(numDisplayModes);
-
-		for (int i = 0; i < numDisplayModes; i++)
-		{
-			const SDL_DisplayMode *sdlDisplayMode = displayModes[i];
-
-			mode.height = sdlDisplayMode->h;
-
-			switch (sdlDisplayMode->format)
-			{
-				case SDL_PIXELFORMAT_ARGB8888:
-
-					mode.pixelFormat = ARGB32;
-					break;
-
-				case SDL_PIXELFORMAT_BGRA8888:
-				case SDL_PIXELFORMAT_BGRX8888:
-
-					mode.pixelFormat = BGRA32;
-					break;
-
-				default:
-
-					mode.pixelFormat = RGBA32;
-			}
-
-			mode.refreshRate = sdlDisplayMode->refresh_rate;
-
-			mode.width = sdlDisplayMode->w;
-
-			val_array_set_i(supportedModes, i, mode.Value());
-		}
-
-		alloc_field(display, val_id("supportedModes"), supportedModes);
-
-		SDL_free(displayModes);
-
-		return display;
+		return supportedModes;
 	}
 
 #ifdef HX_WINDOWS

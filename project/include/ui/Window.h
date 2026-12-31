@@ -62,7 +62,7 @@ namespace lime
 		void *GetHandle();
 		void *GetContext();
 		int GetDisplay();
-		void GetDisplayMode(DisplayMode *displayMode);
+		value GetDisplayMode();
 		void GetSafeArea(int *x, int *y, int *width, int *height);
 		int GetHeight();
 		uint32_t GetID();
@@ -81,7 +81,7 @@ namespace lime
 		void SetMaximumSize(int width, int height);
 		bool SetBorderless(bool borderless);
 		void SetCursor(SystemCursor cursor);
-		void SetDisplayMode(DisplayMode *displayMode);
+		void SetDisplayMode(value displayMode);
 		bool SetFullscreen(bool fullscreen);
 		void SetIcon(ImageBuffer *imageBuffer);
 		void SetIconWithAlternatives(ImageBuffer *mainImage, ImageBuffer **altImages, int count);

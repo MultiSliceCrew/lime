@@ -38,7 +38,7 @@ class FramePacing
 	/**
 		Refresh rate used for snapping, in hertz. `0` uses the screen of the main window.
 	**/
-	public static var refreshRate:Int = 0;
+	public static var refreshRate:Float = 0;
 
 	/**
 		How close a frame time has to be to a whole number of refreshes to be snapped, as a fraction.
@@ -152,7 +152,7 @@ class FramePacing
 		return total / history.length;
 	}
 
-	@:noCompletion private static function screenRefreshRate():Int
+	@:noCompletion private static function screenRefreshRate():Float
 	{
 		var app = Application.current;
 		if (app == null || app.window == null) return 0;

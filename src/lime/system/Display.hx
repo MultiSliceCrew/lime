@@ -39,46 +39,51 @@ class Display
 	**/
 	public static var onMove(default, null) = new Event<Int->Void>();
 
-	/**
-	 * The desktop area represented by this display, with the upper-leftmost display at 0,0,
-	 * in points, the unit window sizes and positions are in. With high DPI, as on Windows
-	 * and macOS, a point is `Window.scale` pixels, while `DisplayMode` sizes are in pixels.
-	**/
-	public var bounds(default, null):Rectangle;
-
-	/**
-	 * The current display mode
-	**/
-	public var currentMode(default, null):DisplayMode;
-
+	/** The id of the display. */
 	public var id(default, null):Int;
 
-	/**
-	 * Pixel density of the display
-	 */
-	public var dpi(default, null):Float;
-
-	/**
-	 * Orientation of the display
-	 */
-	public var orientation(default, null):Orientation;
-
-	/**
-	 * The name of the device, such as "Samsung SyncMaster P2350", "iPhone 6", "Oculus Rift DK2", etc.
-	**/
+	/** The name of the display. */
 	public var name(default, null):String;
 
-	/**
-	 * All of the display modes supported by this device
-	**/
-	public var supportedModes(default, null):Array<DisplayMode>;
+	/** The position and size of the display in desktop coordinates. */
+	public var bounds(default, null):Rectangle;
 
-	/**
-		The area within the display's `bounds` where it is safe to render
-		content without being obscured by notches, holes, or other display
-		cutouts.
-	**/
+	/** The area of the display not reserved by the system, such as by a taskbar, menu bar or dock. */
 	public var safeArea(default, null):Rectangle;
 
-	@:noCompletion private function new() {}
+	/** The suggested scale for content shown on this display, where 1 means no scaling. */
+	public var contentScale(default, null):Float;
+
+	/** The current orientation of the display. */
+	public var orientation(default, null):Orientation;
+
+	/** The display mode currently in use. */
+	public var currentMode(default, null):DisplayMode;
+
+	/** The fullscreen display modes that the display supports. */
+	public var supportedModes(default, null):Array<DisplayMode>;
+
+	/** The estimated dots per inch, based on the current mode's pixel density and the content scale. */
+	public var dpi(get, never):Float;
+
+	private function new():Void
+	{
+		id = 0;
+		name = "Generic Display";
+		bounds = new Rectangle();
+		safeArea = new Rectangle();
+		contentScale = 1;
+		orientation = UNKNOWN;
+		currentMode = new DisplayMode();
+		supportedModes = [];
+	}
+
+	private function get_dpi():Float
+	{
+		#if mobile
+		return contentScale * currentMode.pixelDensity * 160;
+		#else
+		return contentScale * currentMode.pixelDensity * 96;
+		#end
+	}
 }
