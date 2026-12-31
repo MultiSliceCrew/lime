@@ -48,6 +48,10 @@ class AudioManager
 	public static var audioContext:js.html.audio.AudioContext;
 	#end
 
+	public static var period(default, set):Int = 5;
+
+	public static var glitches(get, never):Int;
+
 	public static var limiter(default, set):Bool = true;
 
 	public static var limiterCeiling(default, set):Float = 1.0;
@@ -97,7 +101,7 @@ class AudioManager
 			config.channelMixMode = MA_CHANNEL_MIX_MODE_SIMPLE;
 
 			// Cut the period from the default 10 ms to 5 ms for lower latency.
-			config.periodSizeInMilliseconds = 5;
+			config.periodSizeInMilliseconds = period;
 
 			config.defaultVolumeSmoothTimeInFrames = 256;
 
@@ -238,6 +242,31 @@ class AudioManager
 		#end
 
 		__active = false;
+	}
+
+	@:noCompletion
+	private static function set_period(value:Int):Int
+	{
+		value = value < 1 ? 1 : (value > 100 ? 100 : value);
+
+		#if lime_miniaudio
+		if (engine != null && value != period && !engine.set_period(value))
+		{
+			return period;
+		}
+		#end
+
+		return period = value;
+	}
+
+	@:noCompletion
+	private static function get_glitches():Int
+	{
+		#if lime_miniaudio
+		return engine != null ? engine.get_glitches() : 0;
+		#else
+		return 0;
+		#end
 	}
 
 	@:noCompletion

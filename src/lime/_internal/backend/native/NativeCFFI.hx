@@ -1976,6 +1976,8 @@ class NativeCFFI
 	private static final lime_ma_engine_get_sample_rate = Prime.load("lime", "lime_ma_engine_get_sample_rate", "oi");
 	private static final lime_ma_engine_get_latency = Prime.load("lime", "lime_ma_engine_get_latency", "od");
 	private static final lime_ma_engine_apply_together = Prime.load("lime", "lime_ma_engine_apply_together", "ooooov");
+	private static final lime_ma_engine_get_glitches = Prime.load("lime", "lime_ma_engine_get_glitches", "oi");
+	private static final lime_ma_engine_set_period = Prime.load("lime", "lime_ma_engine_set_period", "oib");
 	private static final lime_ma_engine_set_limiter = Prime.load("lime", "lime_ma_engine_set_limiter", "obdv");
 	private static final lime_ma_engine_get_limiter_gain = Prime.load("lime", "lime_ma_engine_get_limiter_gain", "od");
 	private static final lime_ma_engine_get_output_peak = Prime.load("lime", "lime_ma_engine_get_output_peak", "od");
@@ -2182,6 +2184,8 @@ class NativeCFFI
 	private static final lime_ma_engine_get_sample_rate = CFFI.load("lime", "lime_ma_engine_get_sample_rate", 1);
 	private static final lime_ma_engine_get_latency = CFFI.load("lime", "lime_ma_engine_get_latency", 1);
 	private static final lime_ma_engine_apply_together = CFFI.load("lime", "lime_ma_engine_apply_together", 5);
+	private static final lime_ma_engine_get_glitches = CFFI.load("lime", "lime_ma_engine_get_glitches", 1);
+	private static final lime_ma_engine_set_period = CFFI.load("lime", "lime_ma_engine_set_period", 2);
 	private static final lime_ma_engine_set_limiter = CFFI.load("lime", "lime_ma_engine_set_limiter", 3);
 	private static final lime_ma_engine_get_limiter_gain = CFFI.load("lime", "lime_ma_engine_get_limiter_gain", 1);
 	private static final lime_ma_engine_get_output_peak = CFFI.load("lime", "lime_ma_engine_get_output_peak", 1);

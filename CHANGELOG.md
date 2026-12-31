@@ -8,6 +8,7 @@ MultiSliceCrew fork
 - Sounds are converted to the sample rate of the device with a windowed sinc in Rust instead of linear interpolation. Songs are at 44100 Hz and most devices at 48000 Hz, and there the distortion of a 5 kHz tone goes from -34 dB to -107 dB for the same processor time.
 - Added `AudioManager.limiter`, on by default: when all the sounds together are too loud, the volume goes down for an instant instead of cutting the wave. Two loud tones at once had a distortion of -13 dB and now have -55 dB. `limiterCeiling`, `limiterGain` and `outputPeak` go with it.
 - Pausing, stopping and seeking a sound, changing its volume and leaving the application no longer click.
+- `AudioManager.glitches` tells how many times the device ran out of sound, which is what a crackle is, and `AudioManager.period` changes how much it buffers, in milliseconds, also while sounds play.
 - Changing `pitch` gives the exact speed. miniaudio rounds it down to thousandths, so a sound that went back to normal speed was 0.08% slow, which is 100 ms every two minutes.
 - `Image.grayscale`, `invert`, `adjust` and `tint` (about 30x faster), `flip`, `rotate`, `copyChannel`, `merge`, `threshold`, `floodFill`, `getPixels`, `setPixels` and `getColorBoundsRect` run in native code. They were loops in Haxe.
 - `Image.adjust` turned dark channels white, because their value minus 128 was read as a number without sign.

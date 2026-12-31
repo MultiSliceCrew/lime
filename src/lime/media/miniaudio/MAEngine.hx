@@ -133,6 +133,24 @@ abstract MAEngine(CFFIPointer) from CFFIPointer to CFFIPointer
 		#end
 	}
 
+	public function get_glitches():Int
+	{
+		#if (lime_cffi && lime_miniaudio && !macro)
+		return NativeCFFI.lime_ma_engine_get_glitches(this);
+		#else
+		return 0;
+		#end
+	}
+
+	public function set_period(milliseconds:Int):Bool
+	{
+		#if (lime_cffi && lime_miniaudio && !macro)
+		return NativeCFFI.lime_ma_engine_set_period(this, milliseconds);
+		#else
+		return false;
+		#end
+	}
+
 	public function set_limiter(enabled:Bool, ceiling:Float = 1.0):Void
 	{
 		#if (lime_cffi && lime_miniaudio && !macro)
