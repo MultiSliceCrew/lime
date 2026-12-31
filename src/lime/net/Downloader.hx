@@ -1,7 +1,7 @@
 package lime.net;
 
 #if sys
-import haxe.crypto.Sha256;
+import lime.utils.Hash;
 import haxe.io.Bytes;
 import lime._internal.net.HTTPTransfer;
 import lime.app.Event;
@@ -144,7 +144,7 @@ class Downloader
 			if (expectedSize >= 0 && loaded != expectedSize) throw 'Expected $expectedSize bytes, got $loaded';
 			if (expectedSha256 != null)
 			{
-				final hash:String = Sha256.make(File.getBytes(partPath)).toHex();
+				final hash:String = Hash.file(partPath, SHA256);
 				if (hash.toLowerCase() != expectedSha256.toLowerCase())
 				{
 					deletePartial();

@@ -21,6 +21,8 @@ import lime.utils.Int32Array;
 import lime.utils.UInt8Array;
 #if (lime_cffi && cpp && !macro)
 import lime._internal.backend.native.NativeCFFI;
+import lime._internal.backend.native.NativeRust;
+import lime.utils.Float64Array;
 #end
 
 @:access(lime.graphics.ImageBuffer)
@@ -67,6 +69,27 @@ class ImageDataUtil
 		params[9] = destView.height;
 
 		NativeCFFI.lime_image_data_util_copy(__pointer(destData), __pointer(sourceData), (DataPointer.fromArrayBufferView(params) : Float), blend);
+	}
+	#end
+
+	#if (lime_cffi && cpp && !macro)
+	private static function __pair(operation:Int, image:Image, destView:ImageDataView, sourceImage:Image, sourceView:ImageDataView, extra:Array<Int>):Int
+	{
+		if (!nativeEnabled || !NativeRust.available || image.buffer.bitsPerPixel != 32 || sourceImage.buffer.bitsPerPixel != 32) return -1;
+		var params = new Float64Array(10 + extra.length);
+		params[0] = image.buffer.stride;
+		params[1] = destView.row(0);
+		params[2] = image.buffer.format;
+		params[3] = image.buffer.premultiplied ? 1 : 0;
+		params[4] = sourceImage.buffer.stride;
+		params[5] = sourceView.row(0);
+		params[6] = sourceImage.buffer.format;
+		params[7] = sourceImage.buffer.premultiplied ? 1 : 0;
+		params[8] = destView.width;
+		params[9] = destView.height;
+		for (i in 0...extra.length)
+			params[10 + i] = extra[i];
+		return NativeRust.image(operation, image.buffer.data, sourceImage.buffer.data, params);
 	}
 	#end
 
@@ -290,6 +313,15 @@ class ImageDataUtil
 		var destFormat = image.buffer.format;
 		var srcPremultiplied = sourceImage.buffer.premultiplied;
 		var destPremultiplied = image.buffer.premultiplied;
+
+		#if (lime_cffi && cpp && !macro)
+		if (__pair(NativeRust.CHANNEL, image, destView, sourceImage, srcView, [srcIdx, destIdx]) >= 0)
+		{
+			image.dirty = true;
+			image.version++;
+			return;
+		}
+		#end
 
 		var srcPosition, destPosition, srcPixel:RGBA = 0, destPixel:RGBA = 0, value = 0;
 
@@ -646,8 +678,28 @@ class ImageDataUtil
 
 		var fillColor:RGBA = color;
 
+		if (x < 0 || y < 0 || x >= image.width || y >= image.height) return;
+
+		#if (lime_cffi && cpp && !macro)
+		if (nativeEnabled && NativeRust.available)
+		{
+			var view = new ImageDataView(image);
+			var filled = NativeRust.image(NativeRust.FLOOD, data, null, new Float64Array([
+				image.buffer.stride, view.row(0), format, premultiplied ? 1 : 0, view.width, view.height, x, y, color, image.transparent ? 0 : 1
+			]));
+			if (filled > 0)
+			{
+				image.dirty = true;
+				image.version++;
+			}
+			if (filled >= 0) return;
+		}
+		#end
+
+		var stride = image.buffer.stride;
+		var origin = image.offsetY * stride + image.offsetX * 4;
 		var hitColor:RGBA = 0;
-		hitColor.readUInt8(data, ((y + image.offsetY) * (image.buffer.width * 4)) + ((x + image.offsetX) * 4), format, premultiplied);
+		hitColor.readUInt8(data, origin + y * stride + x * 4, format, premultiplied);
 
 		if (!image.transparent)
 		{
@@ -664,14 +716,15 @@ class ImageDataUtil
 		var dx = [0, -1, 1, 0];
 		var dy = [-1, 0, 0, 1];
 
-		var minX = -image.offsetX;
-		var minY = -image.offsetY;
-		var maxX = minX + image.width;
-		var maxY = minY + image.height;
+		var minX = 0;
+		var minY = 0;
+		var maxX = image.width;
+		var maxY = image.height;
 
 		var queue = new Array<Int>();
 		queue.push(x);
 		queue.push(y);
+		fillColor.writeUInt8(data, origin + y * stride + x * 4, format, false);
 
 		var curPointX, curPointY, nextPointX, nextPointY, nextPointOffset, readColor:RGBA = 0;
 
@@ -690,8 +743,9 @@ class ImageDataUtil
 					continue;
 				}
 
-				nextPointOffset = (nextPointY * image.width + nextPointX) * 4;
+				nextPointOffset = origin + nextPointY * stride + nextPointX * 4;
 				readColor.readUInt8(data, nextPointOffset, format, premultiplied);
+				if (!image.transparent) readColor.a = 0xFF;
 
 				if (readColor == hitColor)
 				{
@@ -857,6 +911,20 @@ class ImageDataUtil
 		var stride = image.buffer.width * 4;
 		var originX = image.offsetX * 4;
 		var originY = image.offsetY;
+
+		#if (lime_cffi && cpp && !macro)
+		if (nativeEnabled && NativeRust.available)
+		{
+			var params = new Float64Array([
+				stride, originY * stride + originX, sourceFormat, premultiplied ? 1 : 0, image.width, image.height, (_mask : Int), (_color : Int), findColor ? 1 : 0
+			]);
+			if (NativeRust.image(NativeRust.BOUNDS, data, null, params) >= 0)
+			{
+				return __boundsRect(image, Std.int(params[0]), Std.int(params[1]), Std.int(params[2]), Std.int(params[3]));
+			}
+		}
+		#end
+
 		var read:RGBA = 0;
 
 		var pixel:Int;
@@ -964,6 +1032,11 @@ class ImageDataUtil
 			}
 		}
 
+		return __boundsRect(image, left, right, top, bottom);
+	}
+
+	private static function __boundsRect(image:Image, left:Int, right:Int, top:Int, bottom:Int):Rectangle
+	{
 		var w = right - left;
 		var h = bottom - top;
 
@@ -1040,6 +1113,18 @@ class ImageDataUtil
 		var premultiplied = image.buffer.premultiplied;
 
 		var dataView = new ImageDataView(image, rect);
+
+		#if (lime_cffi && cpp && !macro)
+		if (nativeEnabled && NativeRust.available && bytes.length > 0)
+		{
+			var view = UInt8Array.fromBytes(bytes);
+			var params = new Float64Array([
+				dataView.width * 4, 0, format, 0, image.buffer.stride, dataView.row(0), sourceFormat, premultiplied ? 1 : 0, dataView.width, dataView.height, 0
+			]);
+			if (NativeRust.image(NativeRust.CONVERT, view, data, params) >= 0) return bytes;
+		}
+		#end
+
 		var position;
 		var argb:ARGB = 0;
 		var bgra:BGRA = 0;
@@ -1092,6 +1177,15 @@ class ImageDataUtil
 		var destFormat = image.buffer.format;
 		var sourcePremultiplied = sourceImage.buffer.premultiplied;
 		var destPremultiplied = image.buffer.premultiplied;
+
+		#if (lime_cffi && cpp && !macro)
+		if (__pair(NativeRust.MERGE, image, destView, sourceImage, sourceView, [redMultiplier, greenMultiplier, blueMultiplier, alphaMultiplier]) >= 0)
+		{
+			image.dirty = true;
+			image.version++;
+			return;
+		}
+		#end
 
 		var sourcePosition:Int;
 		var destPosition:Int;
@@ -1498,6 +1592,38 @@ class ImageDataUtil
 		var dataPosition = bytePointer.offset;
 		var littleEndian = (endian != BIG_ENDIAN);
 
+		#if (lime_cffi && cpp && !macro)
+		if (nativeEnabled
+			&& NativeRust.available
+			&& dataView.width > 0
+			&& dataView.height > 0
+			&& dataPosition >= 0
+			&& dataPosition + dataView.width * dataView.height * 4 <= bytes.length)
+		{
+			var order:Int = format;
+			if (littleEndian) order = format == ARGB32 ? 2 : (format == BGRA32 ? 1 : 3);
+			var params = new Float64Array([
+				image.buffer.stride,
+				dataView.row(0),
+				sourceFormat,
+				premultiplied ? 1 : 0,
+				dataView.width * 4,
+				dataPosition,
+				order,
+				0,
+				dataView.width,
+				dataView.height,
+				transparent ? 0 : 1
+			]);
+			if (NativeRust.image(NativeRust.CONVERT, data, UInt8Array.fromBytes(bytes), params) >= 0)
+			{
+				image.dirty = true;
+				image.version++;
+				return;
+			}
+		}
+		#end
+
 		for (y in 0...dataView.height)
 		{
 			row = dataView.row(y);
@@ -1590,6 +1716,21 @@ class ImageDataUtil
 		var destFormat = image.buffer.format;
 		var srcPremultiplied = sourceImage.buffer.premultiplied;
 		var destPremultiplied = image.buffer.premultiplied;
+
+		#if (lime_cffi && cpp && !macro)
+		hits = __pair(NativeRust.THRESHOLD, image, destView, sourceImage, srcView,
+			[_operation, (_threshold : Int), (_color : Int), (_mask : Int), copySource ? 1 : 0]);
+		if (hits >= 0)
+		{
+			if (hits > 0 || copySource)
+			{
+				image.dirty = true;
+				image.version++;
+			}
+			return hits;
+		}
+		hits = 0;
+		#end
 
 		var srcPosition, destPosition, srcPixel:RGBA = 0, destPixel:RGBA = 0, pixelMask:UInt, test:Bool, value:Int;
 

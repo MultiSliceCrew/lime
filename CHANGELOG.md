@@ -4,6 +4,15 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- The heavy parts of Lime have Rust code (`project/rust`), which uses AVX2 when the processor has it, NEON on ARM, and several threads for big blurs and resizes. Measured on a 2048x1024 picture: premultiplying the alpha, which every texture does when it loads, went from 14 to 1.5 ms, blending from 50 to 3 ms, converting between formats 4 to 25x faster, blurs 2.5x and resizes 2 to 3x. It is compiled with the rest of the native library when there is a `rustc`, which the MultiSliceCrew hxcpp finds on its own; without one, or with `LIME_NO_RUST`, the C code does the same work.
+- `Image.grayscale`, `invert`, `adjust` and `tint` (about 30x faster), `flip`, `rotate`, `copyChannel`, `merge`, `threshold`, `floodFill`, `getPixels`, `setPixels` and `getColorBoundsRect` run in native code. They were loops in Haxe.
+- `Image.adjust` turned dark channels white, because their value minus 128 was read as a number without sign.
+- `Image.floodFill` works on images that are part of a larger buffer, where it filled other pixels, and fills an area of a single pixel.
+- Native code rounds the premultiplied colors like the Haxe code does. It always rounded down, so translucent pixels were a little darker each time.
+- The blur of native targets is even on the left side of the picture, where it took the pixels of the wrong place.
+- Added `Image.getHistogram()`, `getAverageColor()` and `getDominantColor()`.
+- Added `lime.utils.Hasher`, which makes MD5, SHA-1, SHA-256 and xxHash64 in parts, `Hash.md5`, `sha1`, `sha256` and `xxh64`, and `Hash.file` for files of any size. CRC-32 is 15x faster and the others about 4x. Downloads, `AtomicFile`, zips and gzip use them, and checking a download no longer loads the whole file in memory.
+- Added `lime.utils.Base64`, 2 to 3x faster than the one of Haxe. `decode` takes both alphabets, with or without the `=` and line breaks.
 - Rewrote the HTTP requests of native targets, which ran one at a time and could only be read when they finished. Up to six run at once, connections to the same server are used again, `followRedirects`, `timeout`, `verifyCertificates`, `manageCookies` and `enableResponseHeaders` work, `cancel()` closes the connection right away, progress arrives while the data does, answers are asked for compressed with gzip, binary data is sent as it is, and secure servers that only have an IPv6 address can be reached.
 - `Downloader` and `DownloadQueue` use the same connections: cancelling is immediate, a stalled download fails after `timeout` instead of waiting forever, up to six files download at once, and a full disk is reported instead of tried again.
 - `haxe.Timer` can be created on any thread. Two threads doing it at the same time, or one while the timers ran, could lose timers or crash.

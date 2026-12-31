@@ -1,6 +1,9 @@
 package lime.utils;
 
 import haxe.io.Bytes;
+#if (lime_cffi && cpp && !macro)
+import lime._internal.backend.native.NativeRust;
+#end
 
 class Hash
 {
@@ -8,8 +11,12 @@ class Hash
 
 	public static function crc32(bytes:Bytes, ?offset:Int = 0, ?length:Int = -1, seed:Int = 0):Int
 	{
-		if (crcTable == null) buildCrcTable();
 		if (length < 0) length = bytes.length - offset;
+		check(bytes, offset, length);
+		#if (lime_cffi && cpp && !macro)
+		if (NativeRust.available) return NativeRust.hash(0, bytes, offset, length, seed);
+		#end
+		if (crcTable == null) buildCrcTable();
 		var crc = ~seed;
 		for (i in offset...offset + length)
 		{
@@ -26,6 +33,10 @@ class Hash
 	public static function adler32(bytes:Bytes, ?offset:Int = 0, ?length:Int = -1):Int
 	{
 		if (length < 0) length = bytes.length - offset;
+		check(bytes, offset, length);
+		#if (lime_cffi && cpp && !macro)
+		if (NativeRust.available) return NativeRust.hash(1, bytes, offset, length, 0);
+		#end
 		var a = 1;
 		var b = 0;
 		var i = offset;
@@ -48,6 +59,10 @@ class Hash
 	public static function fnv1a(bytes:Bytes, ?offset:Int = 0, ?length:Int = -1):Int
 	{
 		if (length < 0) length = bytes.length - offset;
+		check(bytes, offset, length);
+		#if (lime_cffi && cpp && !macro)
+		if (NativeRust.available) return NativeRust.hash(2, bytes, offset, length, 0);
+		#end
 		var hash = 0x811C9DC5;
 		for (i in offset...offset + length)
 		{
@@ -77,6 +92,10 @@ class Hash
 	public static function murmur3(bytes:Bytes, seed:Int = 0, ?offset:Int = 0, ?length:Int = -1):Int
 	{
 		if (length < 0) length = bytes.length - offset;
+		check(bytes, offset, length);
+		#if (lime_cffi && cpp && !macro)
+		if (NativeRust.available) return NativeRust.hash(3, bytes, offset, length, seed);
+		#end
 		var h = seed;
 		var blocks = length >> 2;
 		for (block in 0...blocks)
@@ -111,6 +130,38 @@ class Hash
 		h = mul32(h, 0xC2B2AE35);
 		h ^= h >>> 16;
 		return h;
+	}
+
+	public static function md5(bytes:Bytes):String
+	{
+		return new Hasher(MD5).update(bytes).finishHex();
+	}
+
+	public static function sha1(bytes:Bytes):String
+	{
+		return new Hasher(SHA1).update(bytes).finishHex();
+	}
+
+	public static function sha256(bytes:Bytes):String
+	{
+		return new Hasher(SHA256).update(bytes).finishHex();
+	}
+
+	public static function xxh64(bytes:Bytes):String
+	{
+		return new Hasher(XXH64).update(bytes).finishHex();
+	}
+
+	#if sys
+	public static function file(path:String, algorithm:Hasher.HashAlgorithm = XXH64):String
+	{
+		return Hasher.ofFile(path, algorithm).toHex();
+	}
+	#end
+
+	static inline function check(bytes:Bytes, offset:Int, length:Int):Void
+	{
+		if (offset < 0 || length < 0 || offset + length > bytes.length) throw haxe.io.Error.OutsideBounds;
 	}
 
 	public static function combine(a:Int, b:Int):Int

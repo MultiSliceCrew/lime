@@ -37,6 +37,9 @@
 	<set name="LIBSUFFIX" value="${LIBEXTRA}" unless="LIBSUFFIX" />
 	<set name="NATIVE_TOOLKIT_PATH" value="lib" unless="NATIVE_TOOLKIT_PATH" />
 
+	<setup name="rust" if="HXCPP_RUST_FILES" unless="LIME_NO_RUST" />
+	<set name="LIME_RUST" value="1" if="HXCPP_RUST" unless="LIME_NO_RUST" />
+
 	<files id="lime">
 
 		<objprefix value="opengl_" if="LIME_OPENGL" />
@@ -243,7 +246,7 @@
 
 		<file name="src/app/Application.cpp" />
 		<file name="src/graphics/ImageBuffer.cpp" />
-		<file name="src/graphics/utils/ImageDataUtil.c" />
+		<file name="src/graphics/utils/ImageDataUtil.c" unless="LIME_RUST" />
 		<file name="src/math/Matrix3.cpp" />
 		<file name="src/math/Rectangle.cpp" />
 		<file name="src/math/Vector2.cpp" />
@@ -269,6 +272,15 @@
 		<file name="src/utils/Bytes.cpp" />
 		<file name="src/utils/File.cpp" />
 		<file name="src/utils/HaxeResource.cpp" />
+
+		<section if="LIME_RUST">
+
+			<compilerflag value="-DLIME_RUST" />
+
+			<file name="src/utils/Rust.cpp" />
+			<file name="rust/lib.rs" />
+
+		</section>
 
 	</files>
 

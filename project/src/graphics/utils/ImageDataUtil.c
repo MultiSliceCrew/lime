@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint32_t alpha16[256];
 static uint8_t unmultiplyTable[256][256];
 static int tablesReady = 0;
 
@@ -16,12 +15,6 @@ static void prepareTables (void) {
 
 	for (a = 0; a < 256; a++) {
 
-		alpha16[a] = (uint32_t)ceil (a * (65536.0 / 255.0));
-
-	}
-
-	for (a = 0; a < 256; a++) {
-
 		for (c = 0; c < 256; c++) {
 
 			if (a == 0) {
@@ -30,8 +23,8 @@ static void prepareTables (void) {
 
 			} else {
 
-				double value = floor (c * (255.0 / a) + 0.5);
-				unmultiplyTable[a][c] = (uint8_t)(value > 255.0 ? 255 : value);
+				int value = (c * 255 + (a >> 1)) / a;
+				unmultiplyTable[a][c] = (uint8_t)(value > 255 ? 255 : value);
 
 			}
 
@@ -52,6 +45,12 @@ static void channels (int format, int* r, int* g, int* b, int* a) {
 		default: *r = 0; *g = 1; *b = 2; *a = 3; break;
 
 	}
+
+}
+
+static uint8_t multiplyByte (int value, int alpha) {
+
+	return (uint8_t)((value * alpha + 127) / 255);
 
 }
 
@@ -106,10 +105,9 @@ static void writePixel (uint8_t* p, int ri, int gi, int bi, int ai, int premulti
 
 		} else if (a != 0xFF) {
 
-			uint32_t a16 = alpha16[a];
-			r = (int)((r * a16) >> 16);
-			g = (int)((g * a16) >> 16);
-			b = (int)((b * a16) >> 16);
+			r = multiplyByte (r, a);
+			g = multiplyByte (g, a);
+			b = multiplyByte (b, a);
 
 		}
 
@@ -143,10 +141,9 @@ void lime_image_util_multiply_alpha (uint8_t* data, int pixels, int format) {
 
 		} else {
 
-			uint32_t a16 = alpha16[a];
-			p[ri] = (uint8_t)((p[ri] * a16) >> 16);
-			p[gi] = (uint8_t)((p[gi] * a16) >> 16);
-			p[bi] = (uint8_t)((p[bi] * a16) >> 16);
+			p[ri] = multiplyByte (p[ri], a);
+			p[gi] = multiplyByte (p[gi], a);
+			p[bi] = multiplyByte (p[bi], a);
 
 		}
 
@@ -387,23 +384,16 @@ static const int stackBlurShg[] = {0,9,10,11,9,12,10,11,12,9,13,13,10,9,13,13,14
 static void blurRow (const uint8_t* src, uint8_t* dest, int width, int radius, unsigned int mul, unsigned int shift) {
 
 	const int last = width - 1;
-	const int startEnd = radius * 2 < last ? radius * 2 : last;
 	unsigned int sum = (unsigned int)(radius + 1) * src[0];
 	int x;
 
 	for (x = 1; x <= radius; x++) sum += src[x < last ? x : last];
 
-	dest[0] = (uint8_t)((sum * mul) >> shift);
-	sum += src[radius + 1 < last ? radius + 1 : last];
-	sum -= src[radius < last ? radius : last];
+	for (x = 0; x < width && x <= radius; x++) {
 
-	for (x = 1; x <= startEnd; x++) {
-
-		const int in = x + radius + 1;
-		const int out = x - 1 - radius;
 		dest[x] = (uint8_t)((sum * mul) >> shift);
-		sum += src[in < last ? in : last];
-		sum -= src[out > 0 ? out : 0];
+		sum += src[x + radius + 1 < last ? x + radius + 1 : last];
+		sum -= src[0];
 
 	}
 
@@ -471,12 +461,9 @@ static void blurRowRGBA (const uint8_t* src, uint8_t* dest, int width, int radiu
 	for (x = 0; x < width; x++) {
 
 		const int in = x + radius + 1;
-		int out = x > radius * 2 ? x - radius : (x == 0 ? radius : x - 1 - radius);
-		const uint8_t *next, *old;
-
-		if (out < 0) out = 0;
-		next = src + (in < last ? in : last) * 4;
-		old = src + (out < last ? out : last) * 4;
+		const int out = x > radius ? x - radius : 0;
+		const uint8_t* next = src + (in < last ? in : last) * 4;
+		const uint8_t* old = src + out * 4;
 
 		dest[0] = (uint8_t)((r * mul) >> shift);
 		dest[1] = (uint8_t)((g * mul) >> shift);

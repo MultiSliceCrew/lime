@@ -1,7 +1,7 @@
 package lime.system;
 
 #if sys
-import haxe.crypto.Crc32;
+import lime.utils.Hash;
 import haxe.io.Bytes;
 import haxe.io.BytesOutput;
 import sys.FileSystem;
@@ -68,7 +68,7 @@ class AtomicFile
 		final output = new BytesOutput();
 		output.writeInt32(MAGIC);
 		output.writeInt32(bytes.length);
-		output.writeInt32(Crc32.make(bytes));
+		output.writeInt32(Hash.crc32(bytes));
 		output.writeBytes(bytes, 0, bytes.length);
 		return saveBytes(path, output.getBytes(), backup);
 	}
@@ -135,7 +135,7 @@ class AtomicFile
 		final length:Int = data.getInt32(4);
 		if (length < 0 || length != data.length - HEADER_SIZE) return null;
 		final payload:Bytes = data.sub(HEADER_SIZE, length);
-		return Crc32.make(payload) == data.getInt32(8) ? payload : null;
+		return Hash.crc32(payload) == data.getInt32(8) ? payload : null;
 	}
 
 	static function candidates(path:String):Array<String>

@@ -3,7 +3,11 @@ package lime._internal.graphics;
 import lime.graphics.Image;
 import lime.graphics.ImageBuffer;
 import lime.graphics.PixelFormat;
+import lime.utils.Float64Array;
 import lime.utils.UInt8Array;
+#if (lime_cffi && cpp && !macro)
+import lime._internal.backend.native.NativeRust;
+#end
 
 @:access(lime.graphics.ImageBuffer)
 class ImageTransformUtil
@@ -17,6 +21,11 @@ class ImageTransformUtil
 		var height:Int = buffer.height;
 		var data:UInt8Array = buffer.data;
 		var result:UInt8Array = new UInt8Array(width * height * 4);
+		if (nativeTransform(result, data, horizontal ? (vertical ? 2 : 0) : 1, width, height))
+		{
+			replace(image, result, width, height);
+			return;
+		}
 		for (y in 0...height)
 		{
 			var sourceY:Int = vertical ? height - 1 - y : y;
@@ -49,6 +58,11 @@ class ImageTransformUtil
 		var height:Int = buffer.height;
 		var data:UInt8Array = buffer.data;
 		var result:UInt8Array = new UInt8Array(width * height * 4);
+		if (nativeTransform(result, data, turns == 1 ? 3 : 4, width, height))
+		{
+			replace(image, result, height, width);
+			return;
+		}
 		for (y in 0...height)
 		{
 			for (x in 0...width)
@@ -82,8 +96,12 @@ class ImageTransformUtil
 		{
 			var from:Int = ((top + row) * buffer.width + left) * 4;
 			var to:Int = row * cropWidth * 4;
+			#if (cpp && !macro)
+			result.buffer.blit(result.byteOffset + to, data.buffer, data.byteOffset + from, cropWidth * 4);
+			#else
 			for (i in 0...cropWidth * 4)
 				result[to + i] = data[from + i];
+			#end
 		}
 		var output:ImageBuffer = new ImageBuffer(result, cropWidth, cropHeight, buffer.bitsPerPixel, buffer.format);
 		output.premultiplied = buffer.premultiplied;
@@ -95,6 +113,12 @@ class ImageTransformUtil
 	{
 		var mix:Float = clamp(amount, 0, 1);
 		if (mix == 0) return;
+		var keep:Float = 1 - mix;
+		if (nativeMatrix(image, [
+			keep + 0.299 * mix, 0.587 * mix, 0.114 * mix, 0,
+			0.299 * mix, keep + 0.587 * mix, 0.114 * mix, 0,
+			0.299 * mix, 0.587 * mix, keep + 0.114 * mix, 0
+		])) return;
 		eachPixel(image, function(data:UInt8Array, r:Int, g:Int, b:Int)
 		{
 			var gray:Float = data[r] * 0.299 + data[g] * 0.587 + data[b] * 0.114;
@@ -106,6 +130,7 @@ class ImageTransformUtil
 
 	public static function invert(image:Image):Void
 	{
+		if (nativeMatrix(image, [-1, 0, 0, 255, 0, -1, 0, 255, 0, 0, -1, 255])) return;
 		eachPixel(image, function(data:UInt8Array, r:Int, g:Int, b:Int)
 		{
 			data[r] = 255 - data[r];
@@ -121,11 +146,17 @@ class ImageTransformUtil
 		var factor:Float = c >= 0 ? 1 + c * 3 : 1 + c;
 		var sat:Float = 1 + clamp(saturation, -1, 1);
 		if (add == 0 && factor == 1 && sat == 1) return;
+		var base:Float = 128 - 128 * factor + add;
+		var scale:Float = factor * sat;
+		var red:Float = 0.299 * (1 - sat) * factor;
+		var green:Float = 0.587 * (1 - sat) * factor;
+		var blue:Float = 0.114 * (1 - sat) * factor;
+		if (nativeMatrix(image, [red + scale, green, blue, base, red, green + scale, blue, base, red, green, blue + scale, base])) return;
 		eachPixel(image, function(data:UInt8Array, r:Int, g:Int, b:Int)
 		{
-			var red:Float = (data[r] - 128) * factor + 128 + add;
-			var green:Float = (data[g] - 128) * factor + 128 + add;
-			var blue:Float = (data[b] - 128) * factor + 128 + add;
+			var red:Float = ((data[r] : Int) - 128) * factor + 128 + add;
+			var green:Float = ((data[g] : Int) - 128) * factor + 128 + add;
+			var blue:Float = ((data[b] : Int) - 128) * factor + 128 + add;
 			if (sat != 1)
 			{
 				var gray:Float = red * 0.299 + green * 0.587 + blue * 0.114;
@@ -146,6 +177,13 @@ class ImageTransformUtil
 		var red:Int = (color >> 16) & 0xFF;
 		var green:Int = (color >> 8) & 0xFF;
 		var blue:Int = color & 0xFF;
+		var keep:Float = 1 - mix;
+		var row = function(value:Int, index:Int):Array<Float>
+		{
+			var part:Float = value / 255 * mix;
+			return [0.299 * part + (index == 0 ? keep : 0), 0.587 * part + (index == 1 ? keep : 0), 0.114 * part + (index == 2 ? keep : 0), 0];
+		};
+		if (nativeMatrix(image, row(red, 0).concat(row(green, 1)).concat(row(blue, 2)))) return;
 		eachPixel(image, function(data:UInt8Array, r:Int, g:Int, b:Int)
 		{
 			var gray:Float = (data[r] * 0.299 + data[g] * 0.587 + data[b] * 0.114) / 255;
@@ -153,6 +191,31 @@ class ImageTransformUtil
 			data[g] = channel(data[g] + (green * gray - data[g]) * mix);
 			data[b] = channel(data[b] + (blue * gray - data[b]) * mix);
 		});
+	}
+
+	static function nativeTransform(result:UInt8Array, data:UInt8Array, kind:Int, width:Int, height:Int):Bool
+	{
+		#if (lime_cffi && cpp && !macro)
+		return ImageDataUtil.nativeEnabled && NativeRust.image(NativeRust.TRANSFORM, result, data, new Float64Array([kind, width, height])) >= 0;
+		#else
+		return false;
+		#end
+	}
+
+	static function nativeMatrix(image:Image, matrix:Array<Float>):Bool
+	{
+		#if (lime_cffi && cpp && !macro)
+		var buffer:ImageBuffer = image.buffer;
+		if (!ImageDataUtil.nativeEnabled || !NativeRust.available || buffer.bitsPerPixel != 32) return false;
+		var offset:Int = image.offsetY * buffer.stride + image.offsetX * 4;
+		var params:Array<Float> = [buffer.stride, offset, buffer.format, buffer.premultiplied ? 1 : 0, image.width, image.height];
+		if (NativeRust.image(NativeRust.MATRIX, buffer.data, null, new Float64Array(params.concat(matrix))) < 0) return false;
+		image.dirty = true;
+		image.version++;
+		return true;
+		#else
+		return false;
+		#end
 	}
 
 	static function eachPixel(image:Image, apply:UInt8Array->Int->Int->Int->Void):Void

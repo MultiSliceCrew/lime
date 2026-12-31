@@ -146,6 +146,17 @@ class NativeCFFI
 	private static final lime_image_data_util_stack_blur = Prime.load("lime", "lime_image_data_util_stack_blur", "diiiiib");
 	private static final lime_image_data_util_blur_alpha = Prime.load("lime", "lime_image_data_util_blur_alpha", "diiiiiidb");
 	private static final lime_image_data_util_resize = Prime.load("lime", "lime_image_data_util_resize", "dddb");
+	private static final lime_rust_get_features = Prime.load("lime", "lime_rust_get_features", "i");
+	private static final lime_rust_image_apply = Prime.load("lime", "lime_rust_image_apply", "idddi");
+	private static final lime_rust_image_histogram = Prime.load("lime", "lime_rust_image_histogram", "diiiibdb");
+	private static final lime_rust_image_colors = Prime.load("lime", "lime_rust_image_colors", "diiiibbdb");
+	private static final lime_rust_hash_bytes = Prime.load("lime", "lime_rust_hash_bytes", "idiii");
+	private static final lime_rust_hash_size = Prime.load("lime", "lime_rust_hash_size", "i");
+	private static final lime_rust_hash_start = Prime.load("lime", "lime_rust_hash_start", "div");
+	private static final lime_rust_hash_update = Prime.load("lime", "lime_rust_hash_update", "ddiv");
+	private static final lime_rust_hash_finish = Prime.load("lime", "lime_rust_hash_finish", "ddi");
+	private static final lime_rust_encode_base64 = Prime.load("lime", "lime_rust_encode_base64", "ddibbi");
+	private static final lime_rust_decode_base64 = Prime.load("lime", "lime_rust_decode_base64", "ddii");
 	private static final lime_system_get_device_vendor = Prime.load("lime", "lime_system_get_device_vendor", "o");
 	private static final lime_system_get_device_form_factor = Prime.load("lime", "lime_system_get_device_form_factor", "i");
 	private static final lime_system_is_chromebook = Prime.load("lime", "lime_system_is_chromebook", "b");

@@ -51,6 +51,7 @@
 #include <utils/compress/Zlib.h>
 #include <utils/File.h>
 #include <utils/HaxeResource.h>
+#include <utils/Rust.h>
 
 #ifdef HX_WINDOWS
 #include <codecvt>
@@ -1303,6 +1304,61 @@ namespace lime
 		return lime_image_util_resize((uint8_t*)(uintptr_t)dest, (const uint8_t*)(uintptr_t)source, (const int*)(uintptr_t)params) != 0;
 	}
 
+	int lime_rust_get_features()
+	{
+		return lime_rust_features();
+	}
+
+	int lime_rust_image_apply(int operation, double dest, double source, double params)
+	{
+		return lime_rust_image(operation, (uint8_t*)(uintptr_t)dest, (uint8_t*)(uintptr_t)source, (double*)(uintptr_t)params);
+	}
+
+	bool lime_rust_image_histogram(double data, int stride, int width, int height, int format, bool premultiplied, double counts)
+	{
+		return lime_rust_histogram((const uint8_t*)(uintptr_t)data, stride, width, height, format, premultiplied ? 1 : 0, (int*)(uintptr_t)counts) != 0;
+	}
+
+	bool lime_rust_image_colors(double data, int stride, int width, int height, int format, bool premultiplied, bool ignoreDark, double result)
+	{
+		return lime_rust_colors((const uint8_t*)(uintptr_t)data, stride, width, height, format, premultiplied ? 1 : 0, ignoreDark ? 1 : 0, (int*)(uintptr_t)result) != 0;
+	}
+
+	int lime_rust_hash_bytes(int kind, double data, int length, int seed)
+	{
+		return lime_rust_hash(kind, (const uint8_t*)(uintptr_t)data, length, seed);
+	}
+
+	int lime_rust_hash_size()
+	{
+		return lime_rust_digest_size();
+	}
+
+	void lime_rust_hash_start(double memory, int kind)
+	{
+		lime_rust_digest_start((uint8_t*)(uintptr_t)memory, kind);
+	}
+
+	void lime_rust_hash_update(double memory, double data, int length)
+	{
+		lime_rust_digest_update((uint8_t*)(uintptr_t)memory, (const uint8_t*)(uintptr_t)data, length);
+	}
+
+	int lime_rust_hash_finish(double memory, double result)
+	{
+		return lime_rust_digest_finish((uint8_t*)(uintptr_t)memory, (uint8_t*)(uintptr_t)result);
+	}
+
+	int lime_rust_encode_base64(double dest, double source, int length, bool links, bool padding)
+	{
+		return lime_rust_base64_encode((uint8_t*)(uintptr_t)dest, (const uint8_t*)(uintptr_t)source, length, links ? 1 : 0, padding ? 1 : 0);
+	}
+
+	int lime_rust_decode_base64(double dest, double source, int length)
+	{
+		return lime_rust_base64_decode((uint8_t*)(uintptr_t)dest, (const uint8_t*)(uintptr_t)source, length);
+	}
+
 	int lime_system_get_device_form()
 	{
 		return System::GetDeviceForm();
@@ -2236,6 +2292,17 @@ namespace lime
 	DEFINE_PRIME6(lime_image_data_util_stack_blur);
 	DEFINE_PRIME8(lime_image_data_util_blur_alpha);
 	DEFINE_PRIME3(lime_image_data_util_resize);
+	DEFINE_PRIME0(lime_rust_get_features);
+	DEFINE_PRIME4(lime_rust_image_apply);
+	DEFINE_PRIME7(lime_rust_image_histogram);
+	DEFINE_PRIME8(lime_rust_image_colors);
+	DEFINE_PRIME4(lime_rust_hash_bytes);
+	DEFINE_PRIME0(lime_rust_hash_size);
+	DEFINE_PRIME2v(lime_rust_hash_start);
+	DEFINE_PRIME3v(lime_rust_hash_update);
+	DEFINE_PRIME2(lime_rust_hash_finish);
+	DEFINE_PRIME5(lime_rust_encode_base64);
+	DEFINE_PRIME3(lime_rust_decode_base64);
 	DEFINE_PRIME0(lime_system_get_device_vendor);
 	DEFINE_PRIME0(lime_system_get_device_form_factor);
 	DEFINE_PRIME0(lime_system_is_chromebook);

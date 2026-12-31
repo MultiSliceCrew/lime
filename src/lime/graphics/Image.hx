@@ -6,8 +6,12 @@ import haxe.io.BytesInput;
 import haxe.io.BytesOutput;
 
 import lime._internal.backend.native.NativeCFFI;
+#if (lime_cffi && cpp && !macro)
+import lime._internal.backend.native.NativeRust;
+#end
+import lime.utils.Int32Array;
 
-import haxe.crypto.Base64;
+import lime.utils.Base64;
 
 import lime._internal.format.BMP;
 import lime._internal.format.GIF;
@@ -992,6 +996,85 @@ class Image
 	{
 		if (!prepareTransform()) return;
 		ImageTransformUtil.tint(this, color, amount);
+	}
+
+	public function getHistogram():ImageHistogram
+	{
+		if (!prepareTransform()) return null;
+		var offset:Int = offsetY * buffer.stride + offsetX * 4;
+		#if (lime_cffi && cpp && !macro)
+		if (ImageDataUtil.nativeEnabled)
+		{
+			var counts:Null<Int32Array> = NativeRust.histogram(buffer.data, offset, buffer.stride, width, height, buffer.format, buffer.premultiplied);
+			if (counts != null) return new ImageHistogram(counts, width * height);
+		}
+		#end
+		var counts:Int32Array = new Int32Array(1024);
+		__eachPixel(offset, function(red:Int, green:Int, blue:Int, alpha:Int)
+		{
+			counts[red]++;
+			counts[256 + green]++;
+			counts[512 + blue]++;
+			counts[768 + alpha]++;
+		});
+		return new ImageHistogram(counts, width * height);
+	}
+
+	public function getAverageColor():Null<Int>
+	{
+		return __getColor(0, false);
+	}
+
+	public function getDominantColor(ignoreDark:Bool = true):Null<Int>
+	{
+		return __getColor(1, ignoreDark);
+	}
+
+	@:noCompletion private function __getColor(index:Int, ignoreDark:Bool):Null<Int>
+	{
+		if (!prepareTransform()) return null;
+		var offset:Int = offsetY * buffer.stride + offsetX * 4;
+		#if (lime_cffi && cpp && !macro)
+		if (ImageDataUtil.nativeEnabled)
+		{
+			var found:Null<Int32Array> = NativeRust.colors(buffer.data, offset, buffer.stride, width, height, buffer.format, buffer.premultiplied, ignoreDark);
+			if (found != null) return found[index] == -1 ? null : found[index];
+		}
+		#end
+		var sums:Array<Float> = [for (i in 0...(index == 0 ? 4 : 16384)) 0.0];
+		__eachPixel(offset, function(red:Int, green:Int, blue:Int, alpha:Int)
+		{
+			if (alpha == 0 || (index == 1 && ignoreDark && red < 40 && green < 40 && blue < 40)) return;
+			var place:Int = index == 0 ? 0 : ((red >> 4) | ((green >> 4) << 4) | ((blue >> 4) << 8)) * 4;
+			sums[place] += red * alpha;
+			sums[place + 1] += green * alpha;
+			sums[place + 2] += blue * alpha;
+			sums[place + 3] += alpha;
+		});
+		var best:Int = 0;
+		var i:Int = 4;
+		while (i < sums.length)
+		{
+			if (sums[i + 3] > sums[best + 3]) best = i;
+			i += 4;
+		}
+		var total:Float = sums[best + 3];
+		if (total == 0) return null;
+		return (Std.int(sums[best] / total + 0.5) << 16) | (Std.int(sums[best + 1] / total + 0.5) << 8) | Std.int(sums[best + 2] / total + 0.5);
+	}
+
+	@:noCompletion private function __eachPixel(offset:Int, visit:Int->Int->Int->Int->Void):Void
+	{
+		var pixel:lime.math.RGBA = 0;
+		for (y in 0...height)
+		{
+			var position:Int = offset + y * buffer.stride;
+			for (x in 0...width)
+			{
+				pixel.readUInt8(buffer.data, position + x * 4, buffer.format, buffer.premultiplied);
+				visit(pixel.r, pixel.g, pixel.b, pixel.a);
+			}
+		}
 	}
 
 	@:noCompletion private function prepareTransform():Bool

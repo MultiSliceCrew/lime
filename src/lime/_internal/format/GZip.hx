@@ -4,7 +4,7 @@ import haxe.io.Bytes;
 
 import lime._internal.backend.native.NativeCFFI;
 #if flash
-import haxe.crypto.Crc32;
+import lime.utils.Hash;
 #end
 
 @:access(lime._internal.backend.native.NativeCFFI)
@@ -177,7 +177,7 @@ class GZip
 			return null;
 		}
 
-		if (inflated == null || bytes.getInt32(trailer) != Crc32.make(inflated) || bytes.getInt32(trailer + 4) != inflated.length) return null;
+		if (inflated == null || bytes.getInt32(trailer) != Hash.crc32(inflated) || bytes.getInt32(trailer + 4) != inflated.length) return null;
 
 		return inflated;
 	}
