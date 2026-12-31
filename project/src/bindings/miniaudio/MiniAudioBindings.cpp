@@ -2,6 +2,8 @@
 #include <system/CFFIPointer.h>
 #include <utils/Bytes.h>
 #include <utils/File.h>
+#include <utils/Rust.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -1563,15 +1565,188 @@ namespace lime
 		return ma_reverb_node_get_mode((ma_reverb_node *)val_data(pReverbNode));
 	}
 
+	static const ma_uint32 MA_ENGINE_MAX_FADE_WAIT = 60;
+
 	struct ma_engine_state : public ma_engine
 	{
 		std::mutex mixing;
+		float tail[2] = {0.0f, 0.0f};
+		float tailDecay = 0.0f;
+		float level = 1.0f;
+		float levelStep = 0.0f;
+		std::atomic<float> levelTarget{1.0f};
+		std::atomic<bool> silent{false};
+		double delay = 0.0;
+		void *limiter = NULL;
 		std::atomic<ma_uint32> sequence{0};
 		std::atomic<ma_uint32> callbacks{0};
 		std::atomic<double> offset{0.0};
 		std::atomic<double> mixed{0.0};
 		std::atomic<double> period{0.0};
+
+		~ma_engine_state()
+		{
+			if (limiter)
+			{
+				SDL_aligned_free(limiter);
+			}
+		}
 	};
+
+	static void ma_engine_state_prepare(ma_engine_state *state)
+	{
+		const float sampleRate = (float)ma_engine_get_sample_rate(state);
+
+		state->tailDecay = std::exp(-1.0f / (sampleRate * 0.0015f));
+		state->levelStep = 1.0f / (sampleRate * 0.008f);
+
+#ifdef LIME_RUST
+		if (ma_engine_get_channels(state) == 2)
+		{
+			state->limiter = SDL_aligned_alloc(16, lime_rust_limiter_size());
+
+			if (state->limiter)
+			{
+				lime_rust_limiter_init(state->limiter, (uint32_t)sampleRate, 0.12f);
+
+				state->delay = lime_rust_limiter_latency() / (double)sampleRate;
+			}
+		}
+#endif
+	}
+
+	static void ma_engine_state_finish(ma_engine_state *state, float *pFrames, ma_uint32 frameCount)
+	{
+		const ma_uint32 channels = ma_engine_get_channels(state);
+
+		if (channels == 2 && (state->tail[0] != 0.0f || state->tail[1] != 0.0f))
+		{
+			float left = state->tail[0];
+			float right = state->tail[1];
+
+			for (ma_uint32 i = 0; i < frameCount; i++)
+			{
+				pFrames[i * 2] += left;
+				pFrames[i * 2 + 1] += right;
+				left *= state->tailDecay;
+				right *= state->tailDecay;
+			}
+
+			state->tail[0] = std::fabs(left) < 1e-6f ? 0.0f : left;
+			state->tail[1] = std::fabs(right) < 1e-6f ? 0.0f : right;
+		}
+
+		const float target = state->levelTarget.load(std::memory_order_relaxed);
+
+		if (state->level != 1.0f || target != 1.0f)
+		{
+			for (ma_uint32 i = 0; i < frameCount; i++)
+			{
+				state->level = state->level < target ? (std::min)(target, state->level + state->levelStep) : (std::max)(target, state->level - state->levelStep);
+
+				for (ma_uint32 channel = 0; channel < channels; channel++)
+				{
+					pFrames[i * channels + channel] *= state->level;
+				}
+			}
+		}
+
+#ifdef LIME_RUST
+		if (state->limiter)
+		{
+			lime_rust_limiter_process(state->limiter, pFrames, frameCount);
+		}
+#endif
+
+		state->silent.store(target == 0.0f && state->level == 0.0f, std::memory_order_release);
+	}
+
+#ifdef LIME_RUST
+	struct ma_sinc_owner
+	{
+		ma_sound *sound = NULL;
+		double sampleRate = 0.0;
+		double engineRate = 0.0;
+	};
+
+	static ma_result ma_sinc_get_heap_size(void *pUserData, const ma_resampler_config *pConfig, size_t *pHeapSizeInBytes)
+	{
+		if (pConfig->format != ma_format_f32 || pConfig->channels == 0)
+		{
+			return MA_INVALID_ARGS;
+		}
+
+		*pHeapSizeInBytes = lime_rust_resampler_size(pConfig->channels);
+
+		return MA_SUCCESS;
+	}
+
+	static ma_result ma_sinc_init(void *pUserData, const ma_resampler_config *pConfig, void *pHeap, ma_resampling_backend **ppBackend)
+	{
+		*ppBackend = lime_rust_resampler_init(pHeap, pConfig->channels, pConfig->sampleRateIn, pConfig->sampleRateOut);
+
+		return *ppBackend ? MA_SUCCESS : MA_INVALID_ARGS;
+	}
+
+	static void ma_sinc_uninit(void *pUserData, ma_resampling_backend *pBackend, const ma_allocation_callbacks *pAllocationCallbacks) {}
+
+	static ma_result ma_sinc_process(void *pUserData, ma_resampling_backend *pBackend, const void *pFramesIn, ma_uint64 *pFrameCountIn, void *pFramesOut, ma_uint64 *pFrameCountOut)
+	{
+		uint64_t countIn = pFrameCountIn ? *pFrameCountIn : 0;
+		uint64_t countOut = pFrameCountOut ? *pFrameCountOut : 0;
+
+		lime_rust_resampler_process(pBackend, (const float *)pFramesIn, &countIn, (float *)pFramesOut, &countOut);
+
+		if (pFrameCountIn)
+		{
+			*pFrameCountIn = countIn;
+		}
+
+		if (pFrameCountOut)
+		{
+			*pFrameCountOut = countOut;
+		}
+
+		return MA_SUCCESS;
+	}
+
+	static ma_result ma_sinc_set_rate(void *pUserData, ma_resampling_backend *pBackend, ma_uint32 sampleRateIn, ma_uint32 sampleRateOut)
+	{
+		const ma_sinc_owner *owner = (const ma_sinc_owner *)pUserData;
+
+		if (owner && owner->sound && owner->sampleRate > 0.0 && owner->engineRate > 0.0)
+		{
+			const double pitch = (double)owner->sound->engineNode.oldPitch * owner->sound->engineNode.oldDopplerPitch;
+			const double wanted = owner->sampleRate * pitch * 256.0;
+
+			if (wanted >= 1.0 && wanted < 4.0e9)
+			{
+				return lime_rust_resampler_set_rate(pBackend, (uint32_t)(wanted + 0.5), (uint32_t)(owner->engineRate * 256.0)) ? MA_SUCCESS : MA_INVALID_ARGS;
+			}
+		}
+
+		return lime_rust_resampler_set_rate(pBackend, sampleRateIn, sampleRateOut) ? MA_SUCCESS : MA_INVALID_ARGS;
+	}
+
+	static ma_uint64 ma_sinc_get_input_latency(void *pUserData, const ma_resampling_backend *pBackend)
+	{
+		return lime_rust_resampler_latency((void *)pBackend, 0);
+	}
+
+	static ma_uint64 ma_sinc_get_output_latency(void *pUserData, const ma_resampling_backend *pBackend)
+	{
+		return lime_rust_resampler_latency((void *)pBackend, 1);
+	}
+
+	static ma_result ma_sinc_reset(void *pUserData, ma_resampling_backend *pBackend)
+	{
+		lime_rust_resampler_reset(pBackend);
+
+		return MA_SUCCESS;
+	}
+
+	static ma_resampling_backend_vtable ma_sinc_vtable = {ma_sinc_get_heap_size, ma_sinc_init, ma_sinc_uninit, ma_sinc_process, ma_sinc_set_rate, ma_sinc_get_input_latency, ma_sinc_get_output_latency, ma_sinc_reset};
+#endif
 
 	static double ma_engine_steady_seconds()
 	{
@@ -1623,6 +1798,8 @@ namespace lime
 		state->sequence.fetch_add(1, std::memory_order_acq_rel);
 
 		ma_engine_read_pcm_frames(state, pFramesOut, frameCount, NULL);
+
+		ma_engine_state_finish(state, (float *)pFramesOut, frameCount);
 
 		ma_engine_state_advance(state, begun, frameCount);
 
@@ -1702,8 +1879,22 @@ namespace lime
 		config.noClip = val_bool(val_field(pConfig, val_id("noClip")));
 
 		const bool autoStart = !config.noAutoStart && !config.noDevice;
+		const bool noClip = config.noClip;
 
 		config.noAutoStart = MA_TRUE;
+
+#ifdef LIME_RUST
+		if (!config.noDevice && config.channels == 2)
+		{
+			config.noClip = MA_TRUE;
+		}
+
+		lime_rust_resampler_prepare();
+
+		config.pitchResampling = ma_resampler_config_init(ma_format_f32, 0, 0, 0, ma_resample_algorithm_custom);
+		config.pitchResampling.pBackendVTable = &ma_sinc_vtable;
+		config.pitchResampling.pBackendUserData = NULL;
+#endif
 
 		ma_engine_state *engine = new ma_engine_state();
 
@@ -1713,6 +1904,15 @@ namespace lime
 
 			return alloc_null();
 		}
+
+		ma_engine_state_prepare(engine);
+
+#ifdef LIME_RUST
+		if (engine->limiter && noClip)
+		{
+			lime_rust_limiter_set(engine->limiter, 0, 0.0f);
+		}
+#endif
 
 		ma_device *device = ma_engine_get_device(engine);
 
@@ -1849,12 +2049,95 @@ namespace lime
 
 	int lime_ma_engine_start(value pEngine)
 	{
-		return ma_engine_start((ma_engine *)val_data(pEngine));
+		ma_engine_state *engine = static_cast<ma_engine_state *>((ma_engine *)val_data(pEngine));
+
+		if (engine)
+		{
+			std::lock_guard<std::mutex> guard(engine->mixing);
+
+			if (ma_device *device = ma_engine_get_device(engine))
+			{
+				if (!ma_device_is_started(device))
+				{
+					engine->level = 0.0f;
+				}
+			}
+
+			engine->levelTarget.store(1.0f, std::memory_order_relaxed);
+		}
+
+		return ma_engine_start(engine);
 	}
 
 	int lime_ma_engine_stop(value pEngine)
 	{
-		return ma_engine_stop((ma_engine *)val_data(pEngine));
+		ma_engine_state *engine = static_cast<ma_engine_state *>((ma_engine *)val_data(pEngine));
+
+		ma_device *device = engine ? ma_engine_get_device(engine) : NULL;
+
+		if (device && ma_device_is_started(device) && engine->callbacks.load(std::memory_order_relaxed) > 0)
+		{
+			engine->silent.store(false, std::memory_order_relaxed);
+			engine->levelTarget.store(0.0f, std::memory_order_relaxed);
+
+			for (ma_uint32 waited = 0; waited < MA_ENGINE_MAX_FADE_WAIT && !engine->silent.load(std::memory_order_acquire); waited += 2)
+			{
+				SDL_Delay(2);
+			}
+
+			if (device->playback.internalSampleRate > 0)
+			{
+				SDL_Delay((std::min)(MA_ENGINE_MAX_FADE_WAIT, ma_device_get_period_size_in_frames(device) * 2000 / device->playback.internalSampleRate));
+			}
+		}
+
+		return ma_engine_stop(engine);
+	}
+
+	void lime_ma_engine_set_limiter(value pEngine, bool enabled, double ceiling)
+	{
+		ma_engine_state *engine = static_cast<ma_engine_state *>((ma_engine *)val_data(pEngine));
+
+#ifdef LIME_RUST
+		if (engine && engine->limiter)
+		{
+			std::lock_guard<std::mutex> guard(engine->mixing);
+
+			lime_rust_limiter_set(engine->limiter, enabled ? 1 : 2, (float)ceiling);
+		}
+#endif
+	}
+
+	double lime_ma_engine_get_limiter_gain(value pEngine)
+	{
+		ma_engine_state *engine = static_cast<ma_engine_state *>((ma_engine *)val_data(pEngine));
+
+#ifdef LIME_RUST
+		if (engine && engine->limiter)
+		{
+			std::lock_guard<std::mutex> guard(engine->mixing);
+
+			return lime_rust_limiter_gain(engine->limiter);
+		}
+#endif
+
+		return 1.0;
+	}
+
+	double lime_ma_engine_get_output_peak(value pEngine)
+	{
+		ma_engine_state *engine = static_cast<ma_engine_state *>((ma_engine *)val_data(pEngine));
+
+#ifdef LIME_RUST
+		if (engine && engine->limiter)
+		{
+			std::lock_guard<std::mutex> guard(engine->mixing);
+
+			return lime_rust_limiter_peak(engine->limiter);
+		}
+#endif
+
+		return 0.0;
 	}
 
 	int lime_ma_engine_set_volume(value pEngine, double volume)
@@ -1958,6 +2241,8 @@ namespace lime
 		ma_uint32 count;
 	};
 
+	static const ma_uint32 MA_SOUND_JOIN_FRAMES = 128;
+
 	struct ma_sound_notifications_data
 	{
 		ma_gc_root_state *atEnd;
@@ -1969,6 +2254,13 @@ namespace lime
 		double anchorSeconds = 0.0;
 		double anchorMixed = 0.0;
 		bool anchored = false;
+		bool joining = false;
+		ma_uint32 joined = MA_SOUND_JOIN_FRAMES;
+		float last[2] = {0.0f, 0.0f};
+		float from[2] = {0.0f, 0.0f};
+#ifdef LIME_RUST
+		ma_sinc_owner resampler;
+#endif
 	};
 
 	static void ma_sound_tap_list_write(ma_sound_tap_list *tapList, const float *pFrames, ma_uint64 frameCount)
@@ -2098,14 +2390,124 @@ namespace lime
 		}
 	}
 
+	static void ma_sound_join(ma_sound_notifications_data *data, float *pFrames, ma_uint64 frameCount)
+	{
+		if (data->joining)
+		{
+			data->joining = false;
+			data->joined = 0;
+			data->from[0] = data->last[0];
+			data->from[1] = data->last[1];
+		}
+
+		for (ma_uint64 i = 0; i < frameCount && data->joined < MA_SOUND_JOIN_FRAMES; i++)
+		{
+			const float place = ++data->joined / (float)MA_SOUND_JOIN_FRAMES;
+			const float weight = place * place * (3.0f - 2.0f * place);
+
+			pFrames[i * 2] = data->from[0] + (pFrames[i * 2] - data->from[0]) * weight;
+			pFrames[i * 2 + 1] = data->from[1] + (pFrames[i * 2 + 1] - data->from[1]) * weight;
+		}
+
+		data->last[0] = pFrames[frameCount * 2 - 2];
+		data->last[1] = pFrames[frameCount * 2 - 1];
+	}
+
 	void ma_sound_notifications_on_process(void *pUserData, ma_sound *pSound, float *pFrames, ma_uint64 frameCount)
 	{
 		ma_sound_notifications_data *data = (ma_sound_notifications_data *)pUserData;
 
-		if (data)
+		if (!data || frameCount == 0)
+		{
+			return;
+		}
+
+		if (ma_node_get_output_channels(pSound, 0) == 2)
+		{
+			ma_sound_join(data, pFrames, frameCount);
+		}
+
+		if (data->postTaps.count > 0)
 		{
 			ma_sound_tap_list_write(&data->postTaps, pFrames, frameCount);
 		}
+	}
+
+	static void ma_sound_settle(ma_sound *sound, ma_sound_notifications_data *data)
+	{
+		ma_engine_node *node = &sound->engineNode;
+
+		if (node->volumeSmoothTimeInPCMFrames > 0)
+		{
+			const float volume = ma_atomic_float_get(&node->volume);
+
+			ma_gainer_set_gain(&node->volumeGainer, volume);
+
+			node->volumeGainer.t = node->volumeGainer.config.smoothTimeInFrames;
+			node->oldVolume = volume;
+		}
+
+		ma_uint64 cursor = 0;
+
+		data->joining = ma_sound_get_cursor_in_pcm_frames(sound, &cursor) == MA_SUCCESS && cursor > 0;
+		data->joined = MA_SOUND_JOIN_FRAMES;
+		data->last[0] = data->last[1] = 0.0f;
+	}
+
+	static ma_result ma_sound_begin(ma_sound *sound, ma_sound_notifications_data *data)
+	{
+		if (data && !ma_sound_is_playing(sound))
+		{
+			if (ma_sound_at_end(sound))
+			{
+				const ma_result result = ma_sound_start(sound);
+
+				ma_sound_settle(sound, data);
+
+				return result;
+			}
+
+			ma_sound_settle(sound, data);
+		}
+
+		return ma_sound_start(sound);
+	}
+
+	static ma_result ma_sound_finish(ma_sound *sound)
+	{
+		if (!sound)
+		{
+			return MA_INVALID_ARGS;
+		}
+
+		ma_engine_state *engine = static_cast<ma_engine_state *>(ma_sound_get_engine(sound));
+		ma_sound_notifications_data *data = (ma_sound_notifications_data *)sound->notifications.pUserData;
+
+		if (!engine || !data)
+		{
+			return ma_sound_stop(sound);
+		}
+
+		std::lock_guard<std::mutex> guard(engine->mixing);
+
+		if (ma_sound_is_playing(sound) && !ma_sound_at_end(sound))
+		{
+			const ma_node_base *base = (const ma_node_base *)sound;
+
+			if (base->outputBusCount > 0 && ma_atomic_load_ptr(&base->pOutputBuses[0].pInputNode) == ma_engine_get_endpoint(engine))
+			{
+				const float volume = ma_engine_get_volume(engine);
+
+				for (int channel = 0; channel < 2; channel++)
+				{
+					engine->tail[channel] = (std::max)(-2.0f, (std::min)(2.0f, engine->tail[channel] + data->last[channel] * volume));
+				}
+			}
+		}
+
+		data->last[0] = data->last[1] = 0.0f;
+
+		return ma_sound_stop(sound);
 	}
 
 	void gc_ma_sound(value handle)
@@ -2179,6 +2581,7 @@ namespace lime
 			}
 		}
 
+		notifications.onProcess = ma_sound_notifications_on_process;
 		notifications.pUserData = data;
 
 		config.pNotifications = &notifications;
@@ -2200,6 +2603,17 @@ namespace lime
 
 			return alloc_null();
 		}
+
+#ifdef LIME_RUST
+		data->resampler.sampleRate = sound->engineNode.sampleRate;
+		data->resampler.engineRate = ma_engine_get_sample_rate(engine);
+		data->resampler.sound = sound;
+
+		if (sound->engineNode.resampler.pBackendVTable == &ma_sinc_vtable)
+		{
+			sound->engineNode.resampler.pBackendUserData = &data->resampler;
+		}
+#endif
 
 		return CFFIPointer(sound, gc_ma_sound);
 	}
@@ -2245,11 +2659,7 @@ namespace lime
 			return false;
 		}
 
-		if (isPost)
-		{
-			sound->notifications.onProcess = ma_sound_notifications_on_process;
-		}
-		else
+		if (!isPost)
 		{
 			sound->notifications.onPreProcess = ma_sound_notifications_on_pre_process;
 		}
@@ -2275,16 +2685,9 @@ namespace lime
 			return;
 		}
 
-		if (ma_sound_tap_list_remove(isPost ? &data->postTaps : &data->preTaps, ringBuffer) == 0)
+		if (ma_sound_tap_list_remove(isPost ? &data->postTaps : &data->preTaps, ringBuffer) == 0 && !isPost)
 		{
-			if (isPost)
-			{
-				sound->notifications.onProcess = NULL;
-			}
-			else
-			{
-				sound->notifications.onPreProcess = NULL;
-			}
+			sound->notifications.onPreProcess = NULL;
 		}
 	}
 
@@ -2331,6 +2734,17 @@ namespace lime
 			return 0.0;
 		}
 
+#ifdef LIME_RUST
+		const ma_resampler *resampler = &sound->engineNode.resampler;
+
+		if (resampler->pBackendVTable == &ma_sinc_vtable && resampler->pBackend && ma_atomic_load_64(&sound->seekTarget) == MA_SEEK_TARGET_NONE)
+		{
+			const ma_uint64 ahead = lime_rust_resampler_ahead(resampler->pBackend);
+
+			cursor -= (std::min)(ahead, cursor);
+		}
+#endif
+
 		return (double)cursor / sampleRate;
 	}
 
@@ -2350,7 +2764,18 @@ namespace lime
 	{
 		ma_sound *sound = (ma_sound *)val_data(pSound);
 
-		const ma_result result = ma_sound_start(sound);
+		if (!sound)
+		{
+			return MA_INVALID_ARGS;
+		}
+
+		ma_result result;
+
+		{
+			std::lock_guard<std::mutex> guard(static_cast<ma_engine_state *>(ma_sound_get_engine(sound))->mixing);
+
+			result = ma_sound_begin(sound, ma_sound_get_state(sound));
+		}
 
 		ma_sound_reset_clock(sound);
 
@@ -2359,7 +2784,7 @@ namespace lime
 
 	int lime_ma_sound_stop(value pSound)
 	{
-		return ma_sound_stop((ma_sound *)val_data(pSound));
+		return ma_sound_finish((ma_sound *)val_data(pSound));
 	}
 
 	void lime_ma_engine_apply_together(value pEngine, value pSounds, value pSeconds, value pStarts, value pLeader)
@@ -2408,11 +2833,13 @@ namespace lime
 				if (target >= 0.0 && sampleRate > 0)
 				{
 					ma_sound_seek_to_pcm_frame(sounds[i], (ma_uint64)(target * sampleRate + 0.5));
+
+					data->joining = true;
 				}
 
 				if (starts[i])
 				{
-					ma_sound_start(sounds[i]);
+					ma_sound_begin(sounds[i], data);
 				}
 
 				ma_sound_reset_clock(sounds[i]);
@@ -2467,7 +2894,7 @@ namespace lime
 		}
 
 		const double period = engine->period.load(std::memory_order_relaxed);
-		const double now = ma_engine_steady_seconds() + engine->offset.load(std::memory_order_relaxed) - period * 0.5;
+		const double now = ma_engine_steady_seconds() + engine->offset.load(std::memory_order_relaxed) - period * 0.5 - engine->delay;
 		const double reach = (std::max)(period * 2.0, 0.02);
 		const double latest = engine->mixed.load(std::memory_order_relaxed);
 		const double passed = (std::max)(latest - reach, (std::min)(now, latest + reach)) - data->anchorMixed;
@@ -2834,11 +3261,25 @@ namespace lime
 		return ma_sound_at_end((ma_sound *)val_data(pSound));
 	}
 
+	static ma_result ma_sound_jump(ma_sound *sound, ma_sound_notifications_data *data, ma_uint64 frame)
+	{
+		if (!data)
+		{
+			return ma_sound_seek_to_pcm_frame(sound, frame);
+		}
+
+		std::lock_guard<std::mutex> guard(static_cast<ma_engine_state *>(ma_sound_get_engine(sound))->mixing);
+
+		data->joining = true;
+
+		return ma_sound_seek_to_pcm_frame(sound, frame);
+	}
+
 	int lime_ma_sound_seek_to_pcm_frame(value pSound, value frameIndex)
 	{
 		ma_sound *sound = (ma_sound *)val_data(pSound);
 
-		const ma_result result = ma_sound_seek_to_pcm_frame(sound, (ma_uint64)val_int64(frameIndex));
+		const ma_result result = ma_sound_jump(sound, ma_sound_get_state(sound), (ma_uint64)val_int64(frameIndex));
 
 		ma_sound_reset_clock(sound);
 
@@ -2857,7 +3298,7 @@ namespace lime
 			return ma_sound_seek_to_second(sound, seekPointInSeconds);
 		}
 
-		const ma_result result = ma_sound_seek_to_pcm_frame(sound, (ma_uint64)((std::max)(seekPointInSeconds, 0.0) * sampleRate + 0.5));
+		const ma_result result = ma_sound_jump(sound, data, (ma_uint64)((std::max)(seekPointInSeconds, 0.0) * sampleRate + 0.5));
 
 		ma_sound_reset_clock(sound);
 
@@ -3057,6 +3498,9 @@ namespace lime
 	DEFINE_PRIME5v(lime_ma_engine_apply_together);
 	DEFINE_PRIME1(lime_ma_engine_start);
 	DEFINE_PRIME1(lime_ma_engine_stop);
+	DEFINE_PRIME3v(lime_ma_engine_set_limiter);
+	DEFINE_PRIME1(lime_ma_engine_get_limiter_gain);
+	DEFINE_PRIME1(lime_ma_engine_get_output_peak);
 	DEFINE_PRIME2(lime_ma_engine_set_volume);
 	DEFINE_PRIME1(lime_ma_engine_get_volume);
 	DEFINE_PRIME2(lime_ma_engine_set_gain_db);

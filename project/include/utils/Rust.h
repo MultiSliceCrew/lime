@@ -20,6 +20,21 @@ extern "C"
 	int lime_rust_digest_finish(uint8_t *memory, uint8_t *result);
 	int lime_rust_base64_encode(uint8_t *dest, const uint8_t *source, int length, int links, int padding);
 	int lime_rust_base64_decode(uint8_t *dest, const uint8_t *source, int length);
+	void lime_rust_resampler_prepare();
+	size_t lime_rust_resampler_size(uint32_t channels);
+	void *lime_rust_resampler_init(void *memory, uint32_t channels, uint32_t rateIn, uint32_t rateOut);
+	void lime_rust_resampler_process(void *memory, const float *input, uint64_t *countIn, float *output, uint64_t *countOut);
+	int lime_rust_resampler_set_rate(void *memory, uint32_t rateIn, uint32_t rateOut);
+	uint64_t lime_rust_resampler_latency(void *memory, int ofOutput);
+	void lime_rust_resampler_reset(void *memory);
+	uint32_t lime_rust_resampler_ahead(const void *memory);
+	int lime_rust_limiter_size();
+	int lime_rust_limiter_latency();
+	void lime_rust_limiter_init(void *memory, uint32_t sampleRate, float release);
+	void lime_rust_limiter_process(void *memory, float *frames, uint32_t count);
+	void lime_rust_limiter_set(void *memory, int enabled, float ceiling);
+	float lime_rust_limiter_gain(const void *memory);
+	float lime_rust_limiter_peak(void *memory);
 }
 
 #else

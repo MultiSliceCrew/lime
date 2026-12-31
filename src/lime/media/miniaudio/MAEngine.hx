@@ -133,6 +133,31 @@ abstract MAEngine(CFFIPointer) from CFFIPointer to CFFIPointer
 		#end
 	}
 
+	public function set_limiter(enabled:Bool, ceiling:Float = 1.0):Void
+	{
+		#if (lime_cffi && lime_miniaudio && !macro)
+		NativeCFFI.lime_ma_engine_set_limiter(this, enabled, ceiling);
+		#end
+	}
+
+	public function get_limiter_gain():Float
+	{
+		#if (lime_cffi && lime_miniaudio && !macro)
+		return NativeCFFI.lime_ma_engine_get_limiter_gain(this);
+		#else
+		return 1;
+		#end
+	}
+
+	public function get_output_peak():Float
+	{
+		#if (lime_cffi && lime_miniaudio && !macro)
+		return NativeCFFI.lime_ma_engine_get_output_peak(this);
+		#else
+		return 0;
+		#end
+	}
+
 	public function get_latency():Float
 	{
 		#if (lime_cffi && lime_miniaudio && !macro)

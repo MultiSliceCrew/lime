@@ -6,9 +6,11 @@ mod cpu;
 mod base64;
 mod blur;
 mod hash;
+mod limiter;
 mod memory;
 mod ops;
 mod pixels;
+mod resample;
 mod resize;
 mod stats;
 

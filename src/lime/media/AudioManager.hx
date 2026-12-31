@@ -48,6 +48,14 @@ class AudioManager
 	public static var audioContext:js.html.audio.AudioContext;
 	#end
 
+	public static var limiter(default, set):Bool = true;
+
+	public static var limiterCeiling(default, set):Float = 1.0;
+
+	public static var limiterGain(get, never):Float;
+
+	public static var outputPeak(get, never):Float;
+
 	@:noCompletion private static var __resumeOnFocus:Bool = false;
 	@:noCompletion private static var __active:Bool = true;
 
@@ -91,6 +99,8 @@ class AudioManager
 			// Cut the period from the default 10 ms to 5 ms for lower latency.
 			config.periodSizeInMilliseconds = 5;
 
+			config.defaultVolumeSmoothTimeInFrames = 256;
+
 			#if ios
 			// Since we are doing our own modification to the `AVAudioSession` shared instance,
 			// we should automatically start the `ma_engine` instance, only after it's initialized,
@@ -105,6 +115,8 @@ class AudioManager
 				Log.error("Unable to create MiniAudio engine for Native!");
 				return;
 			}
+
+			__updateLimiter();
 
 			#if ios
 			// Now we are starting the engine as usual after the `AVAudioSession` options have been set.
@@ -226,6 +238,57 @@ class AudioManager
 		#end
 
 		__active = false;
+	}
+
+	@:noCompletion
+	private static function __updateLimiter():Void
+	{
+		#if lime_miniaudio
+		if (engine != null)
+		{
+			engine.set_limiter(limiter, limiterCeiling);
+		}
+		#end
+	}
+
+	@:noCompletion
+	private static function set_limiter(value:Bool):Bool
+	{
+		limiter = value;
+
+		__updateLimiter();
+
+		return value;
+	}
+
+	@:noCompletion
+	private static function set_limiterCeiling(value:Float):Float
+	{
+		limiterCeiling = Math.isNaN(value) ? 1.0 : Math.max(0.01, Math.min(value, 1.0));
+
+		__updateLimiter();
+
+		return limiterCeiling;
+	}
+
+	@:noCompletion
+	private static function get_limiterGain():Float
+	{
+		#if lime_miniaudio
+		return engine != null ? engine.get_limiter_gain() : 1;
+		#else
+		return 1;
+		#end
+	}
+
+	@:noCompletion
+	private static function get_outputPeak():Float
+	{
+		#if lime_miniaudio
+		return engine != null ? engine.get_output_peak() : 0;
+		#else
+		return 0;
+		#end
 	}
 
 	@:noCompletion
