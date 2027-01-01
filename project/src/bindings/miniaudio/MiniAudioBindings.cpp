@@ -1589,7 +1589,8 @@ namespace lime
 		std::atomic<double> period{0.0};
 		std::atomic<ma_uint32> late{0};
 		double lastBegun = 0.0;
-		ma_uint32 glitches = 0;
+		void *stream = NULL;
+		int streamGlitches = 0;
 		ma_device_config deviceConfig;
 
 		~ma_engine_state()
@@ -1795,6 +1796,56 @@ namespace lime
 		state->mixed.store(mixed, std::memory_order_relaxed);
 	}
 
+#if defined(ANDROID) && defined(MA_HAS_AAUDIO)
+	typedef int32_t (*ma_aaudio_get_glitches_proc)(void *);
+
+	static ma_aaudio_get_glitches_proc ma_aaudio_get_glitches()
+	{
+		static void *library = dlopen("libaaudio.so", RTLD_NOW);
+		static ma_aaudio_get_glitches_proc proc = library ? (ma_aaudio_get_glitches_proc)dlsym(library, "AAudioStream_getXRunCount") : NULL;
+
+		return proc;
+	}
+#endif
+
+	static bool ma_engine_state_ask_device(ma_engine_state *state, ma_device *pDevice)
+	{
+#if defined(ANDROID) && defined(MA_HAS_AAUDIO)
+		ma_context *pContext = ma_device_get_context(pDevice);
+		ma_aaudio_get_glitches_proc getGlitches = ma_aaudio_get_glitches();
+
+		if (!getGlitches || !pContext || pContext->pVTable != ma_device_backend_aaudio)
+		{
+			return false;
+		}
+
+		ma_device_state_aaudio *pDeviceState = ma_device_get_backend_state__aaudio(pDevice);
+
+		if (!pDeviceState || !pDeviceState->pStreamPlayback)
+		{
+			return false;
+		}
+
+		const int count = (std::max)(0, (int)getGlitches(pDeviceState->pStreamPlayback));
+
+		if (state->stream != (void *)pDeviceState->pStreamPlayback || count < state->streamGlitches)
+		{
+			state->stream = (void *)pDeviceState->pStreamPlayback;
+			state->streamGlitches = 0;
+		}
+
+		if (count > state->streamGlitches)
+		{
+			state->late.fetch_add((ma_uint32)(count - state->streamGlitches), std::memory_order_relaxed);
+			state->streamGlitches = count;
+		}
+
+		return true;
+#else
+		return false;
+#endif
+	}
+
 	static void ma_engine_state_on_data(ma_device *pDevice, void *pFramesOut, const void *pFramesIn, ma_uint32 frameCount)
 	{
 		ma_engine_state *state = static_cast<ma_engine_state *>((ma_engine *)pDevice->pUserData);
@@ -1803,7 +1854,7 @@ namespace lime
 
 		std::lock_guard<std::mutex> guard(state->mixing);
 
-		if (state->lastBegun > 0.0 && pDevice->playback.internalSampleRate > 0)
+		if (!ma_engine_state_ask_device(state, pDevice) && state->lastBegun > 0.0 && pDevice->playback.internalSampleRate > 0)
 		{
 			const double buffered = pDevice->playback.internalPeriodSizeInFrames * (double)pDevice->playback.internalPeriods / pDevice->playback.internalSampleRate;
 
@@ -1914,6 +1965,10 @@ namespace lime
 		config.pitchResampling = ma_resampler_config_init(ma_format_f32, 0, 0, 0, ma_resample_algorithm_custom);
 		config.pitchResampling.pBackendVTable = &ma_sinc_vtable;
 		config.pitchResampling.pBackendUserData = NULL;
+#endif
+
+#if defined(ANDROID) && defined(MA_HAS_AAUDIO)
+		ma_aaudio_get_glitches();
 #endif
 
 		ma_engine_state *engine = new ma_engine_state();
@@ -2140,29 +2195,11 @@ namespace lime
 		return ma_engine_stop(engine);
 	}
 
-	static ma_uint32 ma_engine_state_count_glitches(ma_engine_state *engine, ma_device *device)
-	{
-#if defined(ANDROID) && defined(MA_HAS_AAUDIO)
-		typedef int32_t (*XRunCountProc)(void *);
-
-		static XRunCountProc getXRunCount = (XRunCountProc)dlsym(dlopen("libaaudio.so", RTLD_NOW), "AAudioStream_getXRunCount");
-
-		if (getXRunCount && device->pContext && device->pContext->backend == ma_backend_aaudio && device->aaudio.pStreamPlayback)
-		{
-			return (ma_uint32)(std::max)(0, (int)getXRunCount(device->aaudio.pStreamPlayback));
-		}
-#endif
-
-		return engine->late.load(std::memory_order_relaxed);
-	}
-
 	int lime_ma_engine_get_glitches(value pEngine)
 	{
 		ma_engine_state *engine = static_cast<ma_engine_state *>((ma_engine *)val_data(pEngine));
 
-		ma_device *device = engine ? ma_engine_get_device(engine) : NULL;
-
-		return device ? (int)(engine->glitches + ma_engine_state_count_glitches(engine, device)) : 0;
+		return engine ? (int)engine->late.load(std::memory_order_relaxed) : 0;
 	}
 
 	bool lime_ma_engine_set_period(value pEngine, int milliseconds)
@@ -2179,13 +2216,9 @@ namespace lime
 		const bool started = ma_device_is_started(device);
 		const bool sharesLog = engine->pLog == ma_device_get_log(device);
 
-		engine->glitches += ma_engine_state_count_glitches(engine, device);
-
 		ma_engine_state_sleep(engine);
 
 		ma_device_uninit(device);
-
-		engine->late.store(0, std::memory_order_relaxed);
 
 		const ma_uint32 previous = engine->deviceConfig.periodSizeInMilliseconds;
 
@@ -2220,6 +2253,7 @@ namespace lime
 			engine->callbacks.store(0, std::memory_order_relaxed);
 			engine->level = 0.0f;
 			engine->lastBegun = 0.0;
+			engine->stream = NULL;
 			engine->levelTarget.store(1.0f, std::memory_order_relaxed);
 		}
 
