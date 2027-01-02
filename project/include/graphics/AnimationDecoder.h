@@ -1,6 +1,5 @@
 #pragma once
 
-#include <graphics/ImageBuffer.h>
 #include <utils/File.h>
 
 namespace lime
@@ -14,8 +13,8 @@ namespace lime
 
 		static bool IsReadable(File *file, const char *type);
 
-		bool Open(File *file, const char *type);
-		bool GetFrame(ImageBuffer *imageBuffer, int *duration);
+		bool Open(File *file, value type);
+		bool GetFrame(value frame);
 		int GetStatus();
 		bool Reset();
 

@@ -44,58 +44,64 @@ namespace lime
 
 	class Application;
 
-	class Window
+	struct Window
 	{
-	  public:
-		Window(Application *application, int width, int height, int flags, const char *title);
+		Application *currentApplication;
+		int flags;
+		SDL_Window *sdlWindow;
+#ifdef LIME_OPENGL
+		SDL_GLContext context;
+#endif
+
+		Window(Application *application, int width, int height, int flags, value title);
 		~Window();
 
 		bool CreateRenderer();
-		int Alert(int type, const char *message, const char *title, const char **buttons, int count);
-		bool SetVSyncMode(int mode);
-		void Close();
-		void ContextFlip();
-		bool SetFrameQueueLimit(int frames);
-		double GetFrameQueueWait();
-		void ContextMakeCurrent();
-		void Focus();
-		void *GetHandle();
+		void SetAlwaysOnTop(bool alwaysOnTop);
+		void SetBorderless(bool borderless);
 		void *GetContext();
+		void SetCursor(SystemCursor cursor);
 		int GetDisplay();
 		value GetDisplayMode();
-		void GetSafeArea(int *x, int *y, int *width, int *height);
-		int GetHeight();
-		uint32_t GetID();
-		bool GetMouseLock();
-		float GetOpacity();
-		double GetScale();
+		void SetDisplayMode(value displayMode);
 		double GetDisplayScale();
-		bool GetTextInputEnabled();
+		void SetFullscreen(bool fullscreen);
+		void *GetHandle();
+		int GetHeight();
 		int GetWidth();
-		int GetX();
-		int GetY();
-		void Move(int x, int y);
-		void ReadPixels(ImageBuffer *buffer, Rectangle *rect);
 		void Resize(int width, int height);
 		void SetMinimumSize(int width, int height);
 		void SetMaximumSize(int width, int height);
-		bool SetBorderless(bool borderless);
-		void SetCursor(SystemCursor cursor);
-		void SetDisplayMode(value displayMode);
-		bool SetFullscreen(bool fullscreen);
-		void SetIcon(ImageBuffer *imageBuffer);
-		void SetIconWithAlternatives(ImageBuffer *mainImage, ImageBuffer **altImages, int count);
-		bool SetMaximized(bool maximized);
-		bool SetMinimized(bool minimized);
+		void SetIcon(value buffer);
+		void SetIconWithAlternatives(value buffer, value altBuffers);
+		uint32_t GetID();
+		void SetMaximized(bool maximized);
+		void SetMinimized(bool minimized);
+		bool GetMouseLock();
 		void SetMouseLock(bool mouseLock);
+		float GetOpacity();
 		void SetOpacity(float opacity);
-		bool SetResizable(bool resizable);
+		void SetResizable(bool resizable);
+		double GetScale();
+		bool GetTextInputEnabled();
 		void SetTextInputEnabled(bool enabled);
+		void SetTextInputRect(value rect);
+		void SetTitle(value title);
+		void SetVisible(bool visible);
+		bool SetVSyncMode(int mode);
+		int GetX();
+		int GetY();
+		void Move(int x, int y);
+		int Alert(int type, value message, value title, value buttons);
+		void Close();
+		void ContextFlip();
+		void ContextMakeCurrent();
+		void Focus();
+		void WarpMouse(int x, int y);
+		bool SetFrameQueueLimit(int frames);
+		double GetFrameQueueWait();
+		void GetSafeArea(int *x, int *y, int *width, int *height);
 		void SetTextInputOptions(int type, int capitalization, bool autocorrect, bool multiline);
-		void SetTextInputRect(Rectangle *rect);
-		const char *SetTitle(const char *title);
-		bool SetVisible(bool visible);
-		bool SetAlwaysOnTop(bool alwaysOnTop);
 		bool Flash(int operation);
 		bool SetProgressState(int state);
 		bool SetProgressValue(float value);
@@ -105,16 +111,10 @@ namespace lime
 		bool SetAspectRatio(float minAspect, float maxAspect);
 		bool SetFocusable(bool focusable);
 		bool ShowSystemMenu(int x, int y);
-		void WarpMouse(int x, int y);
-
-		Application *currentApplication;
-		int flags;
-		SDL_Window *sdlWindow;
 
 	  private:
 		void LimitFrameQueue();
 
-		SDL_GLContext context;
 		std::deque<void *> frameFences;
 		int frameQueueLimit = 0;
 		int frameQueueFailures = 0;

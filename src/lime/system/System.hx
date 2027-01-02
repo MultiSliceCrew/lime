@@ -26,7 +26,6 @@ import sys.io.Process;
 **/
 @:access(lime._internal.backend.native.NativeCFFI)
 @:access(lime.system.Display)
-@:access(lime.system.DisplayMode)
 #if (cpp && windows && !lime_disable_gpu_hint)
 @:cppFileCode('
 #if defined(HX_WINDOWS) && !defined(__MINGW32__)
@@ -332,10 +331,12 @@ class System
 
 			var supportedModes:Array<Dynamic> = NativeCFFI.lime_system_get_supported_display_modes(id);
 
-			for (mode in supportedModes)
+			if (supportedModes != null)
 			{
-				display.supportedModes.push(new DisplayMode(mode.width, mode.height, mode.refreshRate, mode.pixelDensity, mode.refreshRateNumerator,
-					mode.refreshRateDenominator));
+				for (mode in supportedModes)
+				{
+					display.supportedModes.push(DisplayMode.fromDynamic(mode));
+				}
 			}
 
 			if (display.supportedModes.length > 0)
@@ -384,7 +385,14 @@ class System
 				}
 			}
 
-			display.currentMode = new DisplayMode(Browser.window.screen.width, Browser.window.screen.height, 60, Browser.window.devicePixelRatio, 60, 1);
+			display.currentMode = DisplayMode.fromDynamic({
+				width: Browser.window.screen.width,
+				height: Browser.window.screen.height,
+				pixelDensity: Browser.window.devicePixelRatio,
+				refreshRate: 60,
+				refreshRateNumerator: 60,
+				refreshRateDenominator: 1
+			});
 			display.supportedModes = [display.currentMode];
 			return display;
 		}
@@ -485,19 +493,10 @@ class System
 	public static function getPowerInfo():PowerInfo
 	{
 		#if (lime_cffi && !macro)
-		var result:Dynamic = NativeCFFI.lime_system_get_power_info();
-
-		if (result != null)
-		{
-			var powerInfo:PowerInfo = new PowerInfo();
-			powerInfo.percent = result.percent;
-			powerInfo.state = result.state;
-			if (result.seconds != null) powerInfo.seconds = result.seconds;
-			return powerInfo;
-		}
-		#end
-
+		return PowerInfo.fromDynamic(NativeCFFI.lime_system_get_power_info());
+		#else
 		return null;
+		#end
 	}
 
 	#if (!lime_doc_gen || lime_cffi)

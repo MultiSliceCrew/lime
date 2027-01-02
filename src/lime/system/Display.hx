@@ -3,6 +3,7 @@ package lime.system;
 import lime.app.Event;
 import lime.math.Rectangle;
 
+@:access(lime.system.DisplayMode)
 class Display
 {
 	/**

@@ -335,13 +335,8 @@ class NativeWindow
 		if (handle != null)
 		{
 			#if (!macro && lime_cffi)
-			var data:Dynamic = NativeCFFI.lime_window_get_display_mode(handle);
-
-			if (data != null)
-			{
-				displayMode = new DisplayMode(data.width, data.height, data.refreshRate, data.pixelDensity, data.refreshRateNumerator,
-					data.refreshRateDenominator);
-			}
+			var current:DisplayMode = DisplayMode.fromDynamic(NativeCFFI.lime_window_get_display_mode(handle));
+			if (current != null) displayMode = current;
 			#end
 		}
 
@@ -458,16 +453,6 @@ class NativeWindow
 				imageBuffer = new ImageBuffer(data, width, height, 32, RGBA32);
 
 			default:
-				#if (!macro && lime_cffi)
-				imageBuffer = new ImageBuffer(new UInt8Array(Bytes.alloc(0)));
-
-				NativeCFFI.lime_window_read_pixels(handle, rect, imageBuffer);
-
-				if (imageBuffer != null)
-				{
-					imageBuffer.format = RGBA32;
-				}
-				#end
 		}
 
 		if (imageBuffer != null)
@@ -706,7 +691,7 @@ class NativeWindow
 		if (handle != null)
 		{
 			#if (!macro && lime_cffi)
-			value = NativeCFFI.lime_window_set_fullscreen(handle, value);
+			NativeCFFI.lime_window_set_fullscreen(handle, value);
 
 			parent.__width = NativeCFFI.lime_window_get_width(handle);
 			parent.__height = NativeCFFI.lime_window_get_height(handle);
@@ -774,7 +759,7 @@ class NativeWindow
 		if (handle != null)
 		{
 			#if (!macro && lime_cffi)
-			return NativeCFFI.lime_window_set_maximized(handle, value);
+			NativeCFFI.lime_window_set_maximized(handle, value);
 			#end
 		}
 
@@ -786,7 +771,7 @@ class NativeWindow
 		if (handle != null)
 		{
 			#if (!macro && lime_cffi)
-			return NativeCFFI.lime_window_set_minimized(handle, value);
+			NativeCFFI.lime_window_set_minimized(handle, value);
 			#end
 		}
 
@@ -809,11 +794,6 @@ class NativeWindow
 		{
 			#if (!macro && lime_cffi)
 			NativeCFFI.lime_window_set_resizable(handle, value);
-
-			// TODO: remove need for workaround
-
-			NativeCFFI.lime_window_set_borderless(handle, !parent.__borderless);
-			NativeCFFI.lime_window_set_borderless(handle, parent.__borderless);
 			#end
 		}
 
@@ -827,7 +807,7 @@ class NativeWindow
 		if (handle != null)
 		{
 			#if (!macro && lime_cffi)
-			return NativeCFFI.lime_window_set_title(handle, value);
+			NativeCFFI.lime_window_set_title(handle, value);
 			#end
 		}
 

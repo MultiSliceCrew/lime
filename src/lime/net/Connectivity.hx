@@ -6,6 +6,12 @@ import lime.app.Event;
 #if (android && !macro)
 import lime.system.JNI;
 #end
+#if (lime_cffi && !macro)
+import lime._internal.backend.native.NativeCFFI;
+#end
+#if (js && html5 && !macro)
+import js.Browser;
+#end
 
 enum abstract ConnectionType(Int) from Int to Int
 {
@@ -34,6 +40,37 @@ enum abstract ConnectionType(Int) from Int to Int
 	}
 }
 
+typedef NetworkAddress =
+{
+	var address:String;
+
+	var broadcast:String;
+
+	var prefix:Int;
+	var version:Int;
+
+	var local:Bool;
+}
+
+typedef NetworkInterface =
+{
+	var name:String;
+	var label:String;
+	var type:ConnectionType;
+	var mtu:Int;
+	var active:Bool;
+	var loopback:Bool;
+
+	var gateway:Bool;
+
+	var simulated:Bool;
+
+	var addresses:Array<NetworkAddress>;
+}
+
+#if (lime_cffi && !macro)
+@:access(lime._internal.backend.native.NativeCFFI)
+#end
 class Connectivity
 {
 	public static var onChange(default, null):Event<Bool->ConnectionType->Void> = new Event<Bool->ConnectionType->Void>();
@@ -101,6 +138,31 @@ class Connectivity
 		if (Application.current != null) Application.current.onUpdate.remove(update);
 	}
 
+	public static function getInterfaces():Array<NetworkInterface>
+	{
+		#if (lime_cffi && !macro)
+		var list:Array<Dynamic> = NativeCFFI.lime_connectivity_get_interfaces();
+		if (list != null) return cast list;
+		#end
+		return [];
+	}
+
+	public static function getLocalAddress(version:Int = 4):Null<String>
+	{
+		var fallback:Null<String> = null;
+		for (item in getInterfaces())
+		{
+			if (!item.active || item.loopback) continue;
+			for (address in item.addresses)
+			{
+				if (address.version != version || address.local) continue;
+				if (item.gateway) return address.address;
+				if (fallback == null && !item.simulated) fallback = address.address;
+			}
+		}
+		return fallback;
+	}
+
 	public static function check(callback:Bool->Void, timeout:Int = 5000):Void
 	{
 		var request:HTTPRequest<haxe.io.Bytes> = new HTTPRequest<haxe.io.Bytes>(probeURL);
@@ -147,6 +209,10 @@ class Connectivity
 		#if (android && !macro)
 		var value:Null<Bool> = call("isSupported", "()Z");
 		return value == true;
+		#elseif (lime_cffi && !macro)
+		return nativeType() != UNKNOWN;
+		#elseif (js && html5 && !macro)
+		return true;
 		#else
 		return false;
 		#end
@@ -157,6 +223,11 @@ class Connectivity
 		#if (android && !macro)
 		var value:Null<Bool> = call("isOnline", "()Z");
 		if (value != null) return value;
+		#elseif (lime_cffi && !macro)
+		var current:ConnectionType = nativeType();
+		if (current != UNKNOWN) return current != NONE;
+		#elseif (js && html5 && !macro)
+		return Browser.navigator.onLine;
 		#end
 		return probeOnline != false;
 	}
@@ -166,9 +237,21 @@ class Connectivity
 		#if (android && !macro)
 		var value:Null<Int> = call("getType", "()I");
 		if (value != null) return value;
+		#elseif (lime_cffi && !macro)
+		var current:ConnectionType = nativeType();
+		if (current != UNKNOWN) return current;
+		#elseif (js && html5 && !macro)
+		if (!Browser.navigator.onLine) return NONE;
 		#end
 		return probeOnline == false ? NONE : UNKNOWN;
 	}
+
+	#if (lime_cffi && !android && !macro)
+	static inline function nativeType():ConnectionType
+	{
+		return NativeCFFI.lime_connectivity_get_type();
+	}
+	#end
 
 	static function get_metered():Bool
 	{
