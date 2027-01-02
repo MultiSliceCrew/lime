@@ -4,6 +4,7 @@ Changelog
 MultiSliceCrew fork
 -------------------
 
+- OpenFL notices when other code, such as a 3D renderer, used another texture through `GL` (`lime_texture_stamp`).
 - Fixed the Android build: the count of audio glitches used fields that miniaudio moved. It is now read on the audio thread, so a device that changes while the game asks for it can't close the stream under it, and glitches stay counted when headphones connect.
 - Linux games open when they are started from another folder, such as from a shortcut or the file manager. They only looked for `lime.ndll` in the folder they were started from, and stopped with "Could not load module lime".
 - Merged the latest FunkinCrew/lime changes: `DisplayMode.refreshRate` and `Window.refreshRate` are `Float`, so a 59.94 Hz or 143.98 Hz screen is no longer rounded, and `FramePacing` follows the exact rate. `DisplayMode` has `pixelDensity` and the exact fraction of the rate (`refreshRateNumerator`, `refreshRateDenominator`) and no longer has `pixelFormat`, and `Display` has `contentScale`. `System.getDisplay` still gives `null` for a screen that does not exist, and a screen that does not say its scale counts as 1.

@@ -655,8 +655,11 @@ class NativeOpenGLRenderContext
 		#end
 	}
 
+	public static var textureStamp:Int = 0;
+
 	public function activeTexture(texture:Int):Void
 	{
+		textureStamp++;
 		#if (lime_cffi && (lime_opengl || lime_opengles) && !macro)
 		NativeCFFI.lime_gl_active_texture(texture);
 		#end
@@ -755,6 +758,7 @@ class NativeOpenGLRenderContext
 
 	public function bindTexture(target:Int, texture:GLTexture):Void
 	{
+		textureStamp++;
 		if (target == TEXTURE_2D)
 			__texture2DBinding = texture;
 		if (target == TEXTURE_CUBE_MAP)

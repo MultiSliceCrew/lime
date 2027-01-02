@@ -23,6 +23,8 @@
 	<define name="lime-webgl" if="html5" />
 	<define name="lime-hidapi" if="native" />
 
+	<haxedef name="lime-texture-stamp" if="lime-opengl || lime-opengles" />
+
 	<haxedef name="no-compilation" />
 
 	<templatePath name="templates" />
